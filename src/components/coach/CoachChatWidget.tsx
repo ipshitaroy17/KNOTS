@@ -4,6 +4,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import YarnMascot, { type MascotExpression } from './YarnMascot';
 import FormattedMessage from './FormattedMessage';
+import VoiceQuestion from './VoiceQuestion';
+import type { CoachWatchContext } from '@/lib/coach/watch-context';
+import { chapterTime } from '@/lib/youtube/discovery';
 import type { CoachContextSummary } from '@/lib/coach/context';
 
 export interface ChatMessageItem {
@@ -27,6 +30,8 @@ export const COACH_STARTER_SUGGESTIONS = [
 interface CoachChatWidgetProps {
   compact?: boolean;
   proposalId?: string | null;
+  watchContext?: CoachWatchContext;
+  initialQuestion?: string;
   initialAuthenticated?: boolean;
   initialAiConfigured?: boolean;
   initialContext?: CoachContextSummary | null;
@@ -38,6 +43,8 @@ interface CoachChatWidgetProps {
 export default function CoachChatWidget({
   compact = false,
   proposalId = null,
+  watchContext,
+  initialQuestion = '',
   initialAuthenticated,
   initialAiConfigured,
   initialContext = null,
@@ -64,7 +71,7 @@ export default function CoachChatWidget({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
   const [expression, setExpression] = useState<MascotExpression>('happy');
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(initialQuestion);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [failedMessage, setFailedMessage] = useState<string | null>(null);
 
@@ -176,6 +183,7 @@ export default function CoachChatWidget({
         body: JSON.stringify({
           message: query,
           ...(proposalId ? { proposalId } : {}),
+          ...(watchContext ? { watchContext } : {}),
         }),
       });
 
@@ -304,6 +312,11 @@ export default function CoachChatWidget({
         </div>
       </div>
 
+      {watchContext && <div className="c bg-lilac p-2 text-xs">
+        <p className="font-bold">Video help at {chapterTime(watchContext.seconds)}</p>
+        <p>{watchContext.title}</p>
+      </div>}
+
       {/* Missing API Key Banner */}
       {!aiConfigured && (
         <div
@@ -409,6 +422,9 @@ export default function CoachChatWidget({
           ))}
         </div>
       )}
+
+      <VoiceQuestion disabled={!authenticated || !aiConfigured || isThinking}
+        onTranscript={text => setInput(current => `${current.trim() ? current.trim() + ' ' : ''}${text}`.slice(0, 1000))} />
 
       {/* Input Row */}
       <form

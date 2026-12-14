@@ -5,6 +5,7 @@ import type { Project, CatalogueFilters, CatalogueQueryResult } from './types';
 import type { ProjectDifficulty } from '@/lib/firebase/types';
 import type { MakeProposalRecord } from '@/lib/make/types';
 import { sanitizeSearchQuery } from './sanitize';
+import { matchesCatalogueSearch } from './discover-search';
 
 export { sanitizeSearchQuery };
 
@@ -79,7 +80,7 @@ export async function getPublishedProjects(
         const titleMatch = p.title.toLowerCase().includes(cleanSearch);
         const descMatch = (p.description ?? '').toLowerCase().includes(cleanSearch);
         const skillsMatch = p.skills.some((s) => s.toLowerCase().includes(cleanSearch));
-        return titleMatch || descMatch || skillsMatch;
+        return titleMatch || descMatch || skillsMatch || matchesCatalogueSearch(p, filters.search);
       });
     }
 

@@ -1,6 +1,7 @@
 'use server';
 
 import { getFirestore } from 'firebase-admin/firestore';
+import { revalidatePath } from 'next/cache';
 import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
 import {
   getCurrentFirebaseUser,
@@ -94,7 +95,7 @@ function validateAndFormatAnswer(
 }
 
 /**
- * Server Action: Persists a single step's answer to Supabase.
+ * Persists progress through first-time onboarding.
  * Allows progress to be saved as the user moves between questions.
  */
 export async function saveOnboardingStepAction(params: {
@@ -127,42 +128,17 @@ export async function saveOnboardingStepAction(params: {
       return { success: false, error: 'Failed to access user profile.' };
     }
 
-    const existingPrefs = profile.onboarding_preferences || {
-      version: 1,
-      current_step: 1,
-      answers: {},
-      updated_at: new Date().toISOString(),
-    };
-
-    const nextAnswers: OnboardingAnswers = {
-      ...(existingPrefs.answers || {}),
-      [question.id]: stored,
-    };
-
     const nextStep = Math.min(step + 1, ONBOARDING_QUESTIONS.length);
 
-    const updatedPreferences: OnboardingPreferences = {
-      version: 1,
-      current_step: nextStep,
-      answers: nextAnswers,
-      updated_at: new Date().toISOString(),
-    };
-
-    const updatePayload: {
-      onboarding_preferences: OnboardingPreferences;
-      experience_level?: ExperienceLevel;
-      updated_at: string;
-    } = {
-      onboarding_preferences: updatedPreferences,
-      updated_at: new Date().toISOString(),
-    };
-
-    if (experienceLevel) {
-      updatePayload.experience_level = experienceLevel;
-    }
-
-    const db = getFirestore(adminApp);
-    await db.collection('users').doc(user.uid).set(updatePayload, { merge: true });
+    const now = new Date().toISOString();
+    await getFirestore(adminApp).collection('users').doc(user.uid).update({
+      [`onboarding_preferences.answers.${question.id}`]: stored,
+      'onboarding_preferences.current_step': nextStep,
+      'onboarding_preferences.version': 1,
+      'onboarding_preferences.updated_at': now,
+      ...(experienceLevel ? { experience_level: experienceLevel } : {}),
+      updated_at: now,
+    });
 
     return { success: true, nextStep };
   } catch (err: unknown) {
@@ -176,7 +152,6 @@ export async function saveOnboardingStepAction(params: {
  */
 export async function completeOnboardingAction(params: {
   answers: OnboardingAnswers;
-  isEditMode?: boolean;
 }): Promise<CompleteOnboardingResult> {
   try {
     const user = await getCurrentFirebaseUser();
@@ -200,24 +175,29 @@ export async function completeOnboardingAction(params: {
       return { success: false, error: 'Invalid experience level selection.' };
     }
 
-    // Format final preferences
+    const validatedAnswers = Object.fromEntries(ONBOARDING_QUESTIONS.map(question => {
+      const answer = answers[question.id];
+      const skipped = !answer || 'skipped' in answer;
+      const raw = skipped ? undefined : 'value' in answer ? answer.value : answer.values;
+      return [question.id, validateAndFormatAnswer(question.step, raw, skipped).stored];
+    })) as OnboardingAnswers;
+    const now = new Date().toISOString();
     const finalPreferences: OnboardingPreferences = {
       version: 1,
-      current_step: 8,
-      answers,
-      updated_at: new Date().toISOString(),
+      current_step: ONBOARDING_QUESTIONS.length,
+      answers: validatedAnswers,
+      updated_at: now,
     };
 
     const db = getFirestore(adminApp);
-    await db.collection('users').doc(user.uid).set(
-      {
-        experience_level: expOption.dbValue,
-        onboarding_preferences: finalPreferences,
-        onboarding_completed: true,
-        updated_at: new Date().toISOString(),
-      },
-      { merge: true }
-    );
+    await db.collection('users').doc(user.uid).update({
+      experience_level: expOption.dbValue,
+      onboarding_preferences: finalPreferences,
+      onboarding_completed: true,
+      updated_at: now,
+    });
+    revalidatePath('/dashboard');
+    revalidatePath('/onboarding');
 
     return { success: true };
   } catch (err: unknown) {

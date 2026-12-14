@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { MaterialItem, PatternStep } from '@/lib/tutorials/types';
+import { saveTutorialPlace } from '@/app/projects/tutorial-place-actions';
 
 export interface GuidedStepsProps {
   steps: PatternStep[];
   terminology: string;
   abbreviations?: Record<string, string>;
   materialsDetails?: MaterialItem[];
+  saveContext?: { slug: string; tutorialKey: string };
   className?: string;
 }
 
@@ -17,6 +19,7 @@ export default function GuidedSteps({
   terminology,
   abbreviations = {},
   materialsDetails = [],
+  saveContext,
   className = '',
 }: GuidedStepsProps) {
   const searchParams = useSearchParams();
@@ -27,23 +30,20 @@ export default function GuidedSteps({
   const getInitialIndex = () => {
     const stepParam = searchParams?.get('step');
     if (stepParam) {
-      const parsed = parseInt(stepParam, 10);
-      if (!isNaN(parsed) && parsed >= 1 && parsed <= sortedSteps.length) {
+      const parsed = Number(stepParam);
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= sortedSteps.length) {
         return parsed - 1;
       }
     }
     return 0;
   };
 
-  const [prevSteps, setPrevSteps] = useState(steps);
   const [activeIndex, setActiveIndex] = useState(getInitialIndex);
 
-  if (steps !== prevSteps) {
-    setPrevSteps(steps);
-    setActiveIndex(0);
-  }
-
   const [materialsOpen, setMaterialsOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [finished, setFinished] = useState(false);
 
   if (totalSteps === 0) {
     return (
@@ -69,6 +69,8 @@ export default function GuidedSteps({
   const progressPercent = Math.round(((safeIndex + 1) / totalSteps) * 100);
 
   const updateStepIndex = (newIndex: number) => {
+    setSaveMessage('');
+    setFinished(false);
     setActiveIndex(newIndex);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
@@ -76,6 +78,30 @@ export default function GuidedSteps({
       window.history.replaceState(null, '', url.toString());
     }
   };
+
+  async function remember(index: number, complete: boolean) {
+    if (!saveContext || saving) return;
+    setSaving(true);
+    setSaveMessage('');
+    try {
+      const result = await saveTutorialPlace({ ...saveContext, stepId: sortedSteps[index].id, finished: complete });
+      setSaveMessage(result.message);
+      if (result.ok && complete) setFinished(true);
+    } catch {
+      setSaveMessage('Could not save your place. Try again in a moment.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function nextOrFinish() {
+    if (isLast) {
+      void remember(safeIndex, true);
+      return;
+    }
+    updateStepIndex(safeIndex + 1);
+    void remember(safeIndex + 1, false);
+  }
 
   const hasMaterials = materialsDetails.length > 0;
   const hasAbbreviations = Object.keys(abbreviations).length > 0;
@@ -89,7 +115,7 @@ export default function GuidedSteps({
             Step {safeIndex + 1} of {totalSteps}
           </span>
           <span className="font-display font-bold text-xs text-ink/75">
-            {progressPercent}% complete
+            {finished ? 'Tutorial finished' : 'Guided tutorial'}
           </span>
         </div>
         <div className="pl w-full">
@@ -135,7 +161,7 @@ export default function GuidedSteps({
         <button
           type="button"
           onClick={() => updateStepIndex(safeIndex - 1)}
-          disabled={isFirst}
+          disabled={isFirst || saving}
           className="bt bg-card px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           ← Previous
@@ -143,13 +169,21 @@ export default function GuidedSteps({
 
         <button
           type="button"
-          onClick={() => updateStepIndex(safeIndex + 1)}
-          disabled={isLast}
+          onClick={nextOrFinish}
+          disabled={saving || finished || (isLast && !saveContext)}
           className="bt bg-sage flex-1 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {isLast ? 'Final step reached ✓' : 'Done, next step →'}
+          {isLast ? (finished ? 'Tutorial finished ✓' : saveContext ? 'Finish tutorial' : 'Final step reached ✓') : 'Done, next step →'}
         </button>
       </div>
+
+      {saveContext && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="tb bg-card text-xs" disabled={saving || finished}
+            onClick={() => void remember(safeIndex, false)}>Save my place</button>
+          <span className="text-sm text-ink/80" role="status">{saving ? 'Saving…' : saveMessage}</span>
+        </div>
+      )}
 
       {/* ── Collapsible Materials & Abbreviations Drawer ── */}
       {(hasMaterials || hasAbbreviations) && (

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: knots-youtube
+    runtime: node
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: >-
+      node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --input-type=module -e "await import('./services/youtube/server.mjs')"
+    startCommand: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON services/youtube/server.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 24.x
+      - key: YOUTUBE_DATA_API_KEY
+        sync: false
+      - key: YOUTUBE_SEARCH_SERVICE_TOKEN
+        sync: false

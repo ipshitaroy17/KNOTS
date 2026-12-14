@@ -1,5 +1,6 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
+import { parseYouTubeVideoId } from '@/lib/youtube/parseVideoId';
 import type { PatternSourceType, TutorialReviewStatus } from '@/lib/firebase/types';
 import type { Tutorial, PatternStep, MaterialItem } from './types';
 
@@ -204,4 +205,42 @@ export async function getVerifiedTutorialByProjectSlug(
 ): Promise<Tutorial | null> {
   const tutorials = await getVerifiedTutorialsByProjectSlug(slug);
   return tutorials.length > 0 ? tutorials[0] : null;
+}
+
+
+/** Reuse an existing reviewed lesson when a search result has the same canonical YouTube URL. */
+export async function findTutorialForVideo(videoId: string, preferred?: { slug: string; key: string }) {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+  try {
+    const adminApp = getOptionalFirebaseAdminApp();
+    if (!adminApp) return null;
+    if (preferred) {
+      const tutorial = await getVerifiedTutorial(preferred.slug, preferred.key);
+      if (tutorial?.videoEmbedAllowed && parseYouTubeVideoId(tutorial.videoUrl) === videoId) {
+        return { tutorial, ref: preferred };
+      }
+    }
+    const db = getFirestore(adminApp);
+    const urls = [
+      `https://www.youtube.com/watch?v=${videoId}`,
+      `https://youtube.com/watch?v=${videoId}`,
+      `https://youtu.be/${videoId}`,
+      `https://www.youtube.com/embed/${videoId}`,
+      `https://youtube.com/embed/${videoId}`,
+      `https://m.youtube.com/watch?v=${videoId}`,
+    ];
+    const results = await db.collection('tutorials').where('video_url', 'in', urls).get();
+    for (const doc of results.docs) {
+      const data = doc.data();
+      if (data.review_status !== 'verified_published' || data.video_embed_allowed !== true
+        || typeof data.project_id !== 'string' || typeof data.tutorial_key !== 'string') continue;
+      const tutorial = await getVerifiedTutorial(data.project_id, data.tutorial_key);
+      if (tutorial?.videoEmbedAllowed && parseYouTubeVideoId(tutorial.videoUrl) === videoId) {
+        return { tutorial, ref: { slug: data.project_id, key: data.tutorial_key } };
+      }
+    }
+  } catch {
+    // A video without a matching published lesson can still use creator chapters.
+  }
+  return null;
 }

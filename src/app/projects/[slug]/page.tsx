@@ -7,6 +7,7 @@ import { getCategoryLabel, getDifficultyLabel } from '@/lib/catalogue/categories
 import { isProjectSavedByUser } from '@/lib/catalogue/saved-projects';
 import { getVerifiedTutorialsByProjectId } from '@/lib/tutorials/queries';
 import SaveButton from '@/components/catalogue/SaveButton';
+import PlannedImage from '@/components/catalogue/PlannedImage';
 import WorkspaceCounters from '@/components/workspace/WorkspaceCounters';
 
 export const instant = false;
@@ -36,10 +37,10 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
   }
 
   const isSaved = await isProjectSavedByUser(project.id);
-  const tutorials = await getVerifiedTutorialsByProjectId(project.id);
   const makeProposal = slug.startsWith('make-')
     ? await getMakeProposalBySlug(slug)
     : null;
+  const tutorials = makeProposal ? [] : await getVerifiedTutorialsByProjectId(project.id);
 
   const thumbnailSrc =
     project.thumbnail_url || '/illustrations/projects/project-placeholder.svg';
@@ -63,7 +64,10 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
         <div className="flex flex-col gap-7">
           {/* Header Showcase Card */}
           <div className="c bg-card p-6 sm:p-8 flex flex-col md:flex-row gap-6 items-start">
-            <div className="c relative w-full md:w-56 aspect-[4/3] bg-pink overflow-hidden shrink-0">
+            {makeProposal ? (
+              <PlannedImage proposalId={makeProposal.id || slug.slice(5)}
+                hasImage={Boolean(makeProposal.image_storage_path || makeProposal.image_file || makeProposal.image_data_url)} />
+            ) : <div className="c relative w-full md:w-56 aspect-[4/3] bg-pink overflow-hidden shrink-0">
               <Image
                 src={thumbnailSrc}
                 alt={`Illustration of ${project.title}`}
@@ -75,7 +79,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
               <span className="tag bg-card text-xs absolute top-2.5 left-2.5">
                 {getCategoryLabel(project.category)}
               </span>
-            </div>
+            </div>}
 
             <div className="flex flex-col gap-3 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
@@ -106,6 +110,8 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
                   projectTitle={project.title}
                   variant="detail"
                 />
+                {isSaved && <Link href={`/community?${new URLSearchParams({ project: project.id, new: '1' })}`}
+                  className="tb mt-2 inline-flex bg-pink text-sm">Share to Community</Link>}
               </div>
             </div>
           </div>

@@ -2,22 +2,18 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { CATALOGUE_CATEGORIES, CATALOGUE_DIFFICULTIES } from '@/lib/catalogue/categories';
-
-interface ExploreFiltersProps {
-  totalCount: number;
-}
+import { CATALOGUE_CATEGORIES, CATALOGUE_DIFFICULTIES, sanitizeCategoryFilter, sanitizeDifficultyFilter } from '@/lib/catalogue/categories';
 
 const CATEGORY_COLORS = ['bg-card', 'bg-pink', 'bg-butter', 'bg-lilac', 'bg-sage', 'bg-butter', 'bg-pink'];
 
-export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
+export default function ExploreFilters() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
   const currentSearch = searchParams.get('q') || '';
-  const currentCategory = searchParams.get('category') || 'all';
-  const currentDifficulty = searchParams.get('difficulty') || 'all';
+  const currentCategory = sanitizeCategoryFilter(searchParams.get('category')) ?? 'all';
+  const currentDifficulty = sanitizeDifficultyFilter(searchParams.get('difficulty')) ?? 'all';
 
   const [prevSearch, setPrevSearch] = useState(currentSearch);
   const [searchInput, setSearchInput] = useState(currentSearch);
@@ -74,9 +70,9 @@ export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
         {currentCategory !== 'all' && <input type="hidden" name="category" value={currentCategory} />}
         {currentDifficulty !== 'all' && <input type="hidden" name="difficulty" value={currentDifficulty} />}
         <label htmlFor="se" className="sr-only">
-          Search crochet projects and videos
+          Search crochet videos
         </label>
-        <div className="relative">
+        <div className="flex items-stretch gap-2">
           <input
             id="se"
             type="search"
@@ -85,12 +81,11 @@ export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Try lily, granny square, or a crochet bag…"
             maxLength={80}
-            className="in pr-24"
-            aria-label="Search crochet projects and videos"
+            className="in min-w-0 flex-1"
           />
           <button
             type="submit"
-            className="bt bg-sage absolute right-1.5 top-1.5 bottom-1.5 px-4 text-sm min-h-[36px] rounded-[10px]"
+            className="bt bg-sage shrink-0 px-4 text-sm"
           >
             Search
           </button>
@@ -98,13 +93,15 @@ export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
       </form>
 
       {/* Category Filter Pills */}
-      <div className="flex gap-2.5 flex-wrap items-center">
+      <div className="flex gap-2.5 flex-wrap items-center" role="group" aria-label="Category">
         <span className="font-display font-bold text-xs uppercase tracking-wider text-ink/70 mr-1">
           Category:
         </span>
         <button
           type="button"
-          onClick={() => updateFilters({ category: 'all' })}
+          onClick={() => updateFilters({ category: 'all', q: searchInput })}
+          aria-label="All categories"
+          aria-pressed={currentCategory === 'all'}
           className={`tb ${currentCategory === 'all' ? 'on bg-butter' : 'bg-card'}`}
         >
           All
@@ -116,7 +113,8 @@ export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
             <button
               key={cat.id}
               type="button"
-              onClick={() => updateFilters({ category: cat.id })}
+              onClick={() => updateFilters({ category: cat.id, q: searchInput })}
+              aria-pressed={isSelected}
               className={`tb ${isSelected ? 'on' : ''} ${bgCol}`}
             >
               {cat.label}
@@ -126,13 +124,15 @@ export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
       </div>
 
       {/* Difficulty Filter Pills */}
-      <div className="flex gap-2.5 flex-wrap items-center">
+      <div className="flex gap-2.5 flex-wrap items-center" role="group" aria-label="Difficulty">
         <span className="font-display font-bold text-xs uppercase tracking-wider text-ink/70 mr-1">
           Difficulty:
         </span>
         <button
           type="button"
-          onClick={() => updateFilters({ difficulty: 'all' })}
+          onClick={() => updateFilters({ difficulty: 'all', q: searchInput })}
+          aria-label="All levels"
+          aria-pressed={currentDifficulty === 'all'}
           className={`tb ${currentDifficulty === 'all' ? 'on bg-butter' : 'bg-card'}`}
         >
           All
@@ -143,7 +143,8 @@ export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
             <button
               key={diff.id}
               type="button"
-              onClick={() => updateFilters({ difficulty: diff.id })}
+              onClick={() => updateFilters({ difficulty: diff.id, q: searchInput })}
+              aria-pressed={isSelected}
               className={`tb ${isSelected ? 'on bg-butter' : 'bg-card'}`}
             >
               {diff.label}
@@ -152,20 +153,13 @@ export default function ExploreFilters({ totalCount }: ExploreFiltersProps) {
         })}
       </div>
 
-      {/* Count & Reset */}
       <div className="flex items-center justify-between pt-2">
-        <p className="sg font-display font-bold text-lg text-ink">
-          {totalCount} KNOTS {totalCount === 1 ? 'project' : 'projects'}
-          {isPending && <span className="text-sm font-normal text-ink/60 ml-2">Updating...</span>}
-        </p>
+        <div className="min-h-[24px] text-sm text-ink/60" role="status">{isPending && 'Updating…'}</div>
 
-        {(currentSearch || currentCategory !== 'all' || currentDifficulty !== 'all') && (
+        {(currentCategory !== 'all' || currentDifficulty !== 'all') && (
           <button
             type="button"
-            onClick={() => {
-              setSearchInput('');
-              updateFilters({ q: '', category: 'all', difficulty: 'all' });
-            }}
+            onClick={() => updateFilters({ q: searchInput, category: 'all', difficulty: 'all' })}
             className="tag bg-pink text-xs hover:bg-pink/80 cursor-pointer"
           >
             Clear all filters ✕

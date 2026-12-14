@@ -38,6 +38,7 @@ export interface UserSettings {
   simple_lang?: boolean;
   reminders?: boolean;
   replies?: boolean;
+  likes?: boolean;
   high_contrast?: boolean;
   left_handed?: boolean;
   privacy_level?: 'public' | 'followers' | 'private';

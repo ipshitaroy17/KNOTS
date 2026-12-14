@@ -23,8 +23,8 @@ export async function POST(request: NextRequest) {
   }
 
   const proposalId = typeof body.proposalId === 'string' ? body.proposalId.trim() : '';
-  if (!proposalId) {
-    return NextResponse.json({ error: 'proposalId is required.' }, { status: 400 });
+  if (!/^[\w-]{1,120}$/.test(proposalId)) {
+    return NextResponse.json({ error: 'Choose a valid generated project.' }, { status: 400 });
   }
 
   const adminApp = getOptionalFirebaseAdminApp();
@@ -56,39 +56,37 @@ export async function POST(request: NextRequest) {
     ...record.project.materials.additionalTools,
   ];
 
-  await Promise.all([
-    db.collection('user_projects').doc(`${user.uid}__${projectSlug}`).set(
-      {
-        user_id: user.uid,
-        project_id: projectSlug,
-        status: 'saved',
-        created_at: now,
-        updated_at: now,
-        project_summary: {
-          slug: projectSlug,
-          title: record.project.overview.name,
-          description: record.project.overview.description,
-          category: 'custom-make',
-          difficulty: record.project.overview.difficulty,
-          thumbnail_url: '/illustrations/projects/project-placeholder.svg',
-          estimated_duration: record.project.overview.estimatedTime,
-          estimated_minutes: record.project.overview.estimatedMinutes,
-          materials: materialsList,
-          skills: record.project.stitchesAndTechniques.requiredStitches,
-          published: true,
-        },
+  const batch = db.batch();
+  batch.set(
+    db.collection('user_projects').doc(`${user.uid}__${projectSlug}`),
+    {
+      user_id: user.uid,
+      project_id: projectSlug,
+      status: 'saved',
+      created_at: now,
+      updated_at: now,
+      project_summary: {
+        slug: projectSlug,
+        title: record.project.overview.name,
+        description: record.project.overview.description,
+        category: 'custom-make',
+        difficulty: record.project.overview.difficulty,
+        thumbnail_url: '/illustrations/projects/project-placeholder.svg',
+        estimated_duration: record.project.overview.estimatedTime,
+        estimated_minutes: record.project.overview.estimatedMinutes,
+        materials: materialsList,
+        skills: record.project.stitchesAndTechniques.requiredStitches,
+        published: true,
       },
-      { merge: true }
-    ),
-    propRef.set(
-      {
-        status: 'saved',
-        saved_to_library: true,
-        updated_at: now,
-      },
-      { merge: true }
-    ),
-  ]);
+    },
+    { merge: true }
+  );
+  batch.update(propRef, { status: 'saved', saved_to_library: true, updated_at: now });
+  try {
+    await batch.commit();
+  } catch {
+    return NextResponse.json({ error: 'Couldn’t save the project. Try again.' }, { status: 503 });
+  }
 
   return NextResponse.json({
     success: true,

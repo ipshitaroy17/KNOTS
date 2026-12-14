@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import YarnMascot from '@/components/coach/YarnMascot';
 import type {
@@ -15,41 +15,21 @@ const STYLE_OPTIONS = [
   'Granny square',
 ] as const;
 
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp';
+const ALLOWED_TYPES = new Set(IMAGE_ACCEPT.split(','));
 const MAX_BYTES = 5 * 1024 * 1024;
-
-async function createCompressedThumbnail(file: File): Promise<string | null> {
-  try {
-    const imgUrl = URL.createObjectURL(file);
-    const img = new Image();
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('Image load failed'));
-      img.src = imgUrl;
-    });
-    const maxDim = 480;
-    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      URL.revokeObjectURL(imgUrl);
-      return null;
-    }
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    URL.revokeObjectURL(imgUrl);
-    return canvas.toDataURL('image/jpeg', 0.78);
-  } catch {
-    return null;
-  }
-}
 
 export default function MakeThisPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const captureInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const activeStreamRef = useRef<MediaStream | null>(null);
+  const cameraRequestRef = useRef(0);
+  const [cameraState, setCameraState] = useState<'closed' | 'opening' | 'preview' | 'capturing'>('closed');
+  const [cameraReady, setCameraReady] = useState(false);
   const [selectedOption, setSelectedOption] = useState<string>(STYLE_OPTIONS[0]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [fileName, setFileName] = useState<string>('Click or drag & drop a photo');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [details, setDetails] = useState('');
@@ -57,7 +37,6 @@ export default function MakeThisPage() {
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'done'>('idle');
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [proposal, setProposal] = useState<MakeProposalRecord | null>(null);
-  const [storageNotice, setStorageNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
@@ -68,38 +47,110 @@ export default function MakeThisPage() {
   const [stashComparison, setStashComparison] =
     useState<StashComparisonResult | null>(null);
 
+  useEffect(() => () => {
+    cameraRequestRef.current += 1;
+    activeStreamRef.current?.getTracks().forEach(track => track.stop());
+    activeStreamRef.current = null;
+  }, []);
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  const closeCamera = () => {
+    cameraRequestRef.current += 1;
+    activeStreamRef.current?.getTracks().forEach(track => track.stop());
+    activeStreamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraReady(false);
+    setCameraState('closed');
+  };
+
   const acceptFile = (file: File | undefined) => {
-    if (!file) return;
+    if (!file) return false;
     if (!ALLOWED_TYPES.has(file.type)) {
-      setErrorMsg('Please upload a JPEG, PNG, or WebP image.');
-      return;
+      setErrorMsg('Please choose a JPEG, PNG, or WebP image. Documents aren’t supported.');
+      return false;
     }
     if (file.size <= 0 || file.size > MAX_BYTES) {
       setErrorMsg('Image must be 5 MB or smaller.');
-      return;
+      return false;
     }
+    closeCamera();
     setErrorMsg(null);
     setSelectedFile(file);
-    setFileName(file.name);
     setPreviewUrl(URL.createObjectURL(file));
+    return true;
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    acceptFile(e.target.files?.[0]);
+    const image = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    acceptFile(image);
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+  const openCamera = async () => {
+    setErrorMsg(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      captureInputRef.current?.click();
+      return;
+    }
+    const request = ++cameraRequestRef.current;
+    setCameraState('opening');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' } },
+      });
+      if (request !== cameraRequestRef.current || !videoRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      activeStreamRef.current = stream;
+      videoRef.current.srcObject = stream;
+      setCameraState('preview');
+    } catch {
+      if (request !== cameraRequestRef.current) return;
+      closeCamera();
+      setErrorMsg('Couldn’t open your camera. Check camera permissions or choose Gallery or Files instead.');
+    }
+  };
+
+  const takePhoto = () => {
+    const video = videoRef.current;
+    if (!video?.videoWidth || !video.videoHeight || cameraState !== 'preview') return;
+    const request = cameraRequestRef.current;
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      setErrorMsg('Couldn’t capture a photo. Try Gallery or Files instead.');
+      return;
+    }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    setCameraState('capturing');
+    canvas.toBlob((blob) => {
+      if (request !== cameraRequestRef.current) return;
+      if (!blob) {
+        setCameraState('preview');
+        setErrorMsg('Couldn’t capture a photo. Please try again.');
+        return;
+      }
+      if (!acceptFile(new File([blob], 'camera-photo.jpg', { type: 'image/jpeg' }))) setCameraState('preview');
+    }, 'image/jpeg', 0.85);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
-    acceptFile(e.dataTransfer.files?.[0]);
+    if (status !== 'analyzing') acceptFile(e.dataTransfer.files?.[0]);
   };
 
   const handleRemoveImage = () => {
     setSelectedFile(null);
-    setFileName('Click or drag & drop a photo');
     setPreviewUrl(null);
     setErrorMsg(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleGenerate = async () => {
@@ -113,14 +164,10 @@ export default function MakeThisPage() {
     setStatus('analyzing');
 
     try {
-      const thumbDataUrl = await createCompressedThumbnail(selectedFile);
       const formData = new FormData();
       formData.append('file', selectedFile);
       formData.append('option', selectedOption);
       formData.append('details', details);
-      if (thumbDataUrl) {
-        formData.append('previewDataUrl', thumbDataUrl);
-      }
 
       const res = await fetch('/api/make/generate', {
         method: 'POST',
@@ -129,7 +176,6 @@ export default function MakeThisPage() {
 
       const data = (await res.json().catch(() => ({}))) as {
         proposal?: MakeProposalRecord;
-        storageNotice?: string | null;
         error?: string;
       };
 
@@ -140,7 +186,6 @@ export default function MakeThisPage() {
       }
 
       setProposal(data.proposal);
-      setStorageNotice(data.storageNotice ?? null);
       setStatus('done');
     } catch {
       setStatus(proposal ? 'done' : 'idle');
@@ -266,50 +311,57 @@ export default function MakeThisPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Left: Upload & Options */}
         <div className="flex flex-col gap-4">
-          <label
+          <div
             onDragOver={(e) => {
               e.preventDefault();
               setIsDragging(true);
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`c min-h-[220px] flex flex-col items-center justify-center gap-3 cursor-pointer text-center p-6 transition-colors ${
-              isDragging ? 'bg-butter' : 'bg-pink'
-            }`}
+            className={`c min-h-[220px] flex flex-col items-center justify-center gap-3 text-center p-6 transition-colors ${isDragging ? 'bg-butter' : 'bg-pink'}`}
           >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleFileChange}
-              hidden
-            />
-            <span className="font-display font-bold text-xl text-ink">
-              {fileName}
-            </span>
-            {previewUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={previewUrl}
-                alt="Preview of your uploaded inspiration photo"
-                className="max-w-full max-h-[200px] border-3 border-ink rounded-[12px]"
-              />
-            ) : (
-              <span className="text-xs text-ink/75">
-                Upload a photo of something you want to crochet
-              </span>
-            )}
-          </label>
+            <input ref={galleryInputRef} type="file" accept="image/*" onChange={handleFileChange} hidden />
+            <input ref={fileInputRef} type="file" accept={IMAGE_ACCEPT} onChange={handleFileChange} hidden />
+            <input ref={captureInputRef} type="file" accept="image/*" capture="environment" onChange={handleFileChange} hidden />
 
-          {previewUrl && (
-            <div className="flex gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="tb text-xs px-3 py-1 min-h-[34px] bg-card"
-              >
-                Replace photo
+            <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Choose a photo source">
+              <button type="button" className="tb bg-sage text-xs" disabled={cameraState !== 'closed' || status === 'analyzing'} onClick={() => void openCamera()}>
+                Camera
               </button>
+              <button type="button" className="tb bg-card text-xs" disabled={status === 'analyzing'} onClick={() => { closeCamera(); galleryInputRef.current?.click(); }}>
+                Gallery
+              </button>
+              <button type="button" className="tb bg-card text-xs" disabled={status === 'analyzing'} onClick={() => { closeCamera(); fileInputRef.current?.click(); }}>
+                Files
+              </button>
+            </div>
+
+            <div hidden={cameraState === 'closed'} className="w-full">
+              <video ref={videoRef} autoPlay playsInline muted onCanPlay={() => setCameraReady(true)}
+                aria-label="Camera preview" className="mx-auto max-h-[300px] max-w-full rounded-[12px] bg-ink" />
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <button type="button" className="tb bg-sage text-xs" disabled={cameraState !== 'preview' || !cameraReady} onClick={takePhoto}>
+                  {cameraState === 'capturing' ? 'Capturing…' : 'Take photo'}
+                </button>
+                <button type="button" className="tb bg-card text-xs" onClick={closeCamera}>Cancel camera</button>
+              </div>
+              {cameraState === 'opening' && <p role="status" className="mt-2 text-xs text-ink/75">Opening camera…</p>}
+            </div>
+
+            {cameraState === 'closed' && (previewUrl ? (
+              <>
+                <span className="max-w-full break-all font-display font-bold text-ink">{selectedFile?.name}</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={previewUrl} alt="Preview of your uploaded inspiration photo"
+                  className="max-w-full max-h-[200px] border-3 border-ink rounded-[12px]" />
+              </>
+            ) : (
+              <span className="text-xs text-ink/75">Or drag and drop a photo of something you want to crochet.</span>
+            ))}
+          </div>
+
+          {previewUrl && cameraState === 'closed' && (
+            <div className="flex gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={handleRemoveImage}
@@ -353,7 +405,7 @@ export default function MakeThisPage() {
 
           <button
             type="button"
-            disabled={status === 'analyzing' || Boolean(busyAction)}
+            disabled={status === 'analyzing' || cameraState !== 'closed' || Boolean(busyAction)}
             onClick={() => void handleGenerate()}
             className="bt bg-sage text-lg disabled:opacity-60"
           >
@@ -397,11 +449,6 @@ export default function MakeThisPage() {
 
           {status === 'done' && proposal && (
             <div className="c bg-lilac p-5 sm:p-6 flex flex-col gap-4">
-              {storageNotice && (
-                <p className="text-xs bg-butter px-3 py-1.5 rounded-[10px] border-2 border-ink">
-                  {storageNotice}
-                </p>
-              )}
               {actionNotice && (
                 <span className="tag bg-sage text-xs self-start">{actionNotice}</span>
               )}
@@ -446,14 +493,12 @@ export default function MakeThisPage() {
                         <b>Approx. size:</b> {proposal.project.overview.approximateDimensions}
                       </p>
                     </div>
-                    {(previewUrl || proposal.image_data_url) && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={previewUrl || proposal.image_data_url || ''}
-                        alt="Uploaded inspiration"
-                        className="w-20 h-20 object-cover border-3 border-ink rounded-[12px] shrink-0"
-                      />
-                    )}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- the private image uses the browser session. */}
+                    <img
+                      src={`/api/make/${encodeURIComponent(proposal.id)}/image`}
+                      alt="Uploaded inspiration"
+                      className="w-20 h-20 object-cover border-3 border-ink rounded-[12px] shrink-0"
+                    />
                   </div>
 
                   {/* Interactive Action Bar */}

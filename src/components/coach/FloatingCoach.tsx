@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import YarnMascot from './YarnMascot';
 import CoachChatWidget from './CoachChatWidget';
+import { ASK_VIDEO_COACH, type VideoCoachRequest } from '@/lib/coach/watch-events';
 
 const DISMISS_KEY = 'loop_coach_prompt_dismissed';
 
@@ -11,16 +12,20 @@ export default function FloatingCoach() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
+  const [watch, setWatch] = useState<(VideoCoachRequest & { path: string; nonce: number }) | null>(null);
+  const activeWatch = watch?.path === pathname ? watch : null;
 
   const hideFloating =
     pathname === '/coach' ||
     pathname === '/login' ||
     pathname === '/signup' ||
     pathname.startsWith('/onboarding');
+  const hideIntro = pathname === '/community' || pathname.startsWith('/community/')
+    || pathname === '/profile' || pathname.startsWith('/profile/');
 
   // Show gentle introductory pop-up once after a short delay unless previously dismissed
   useEffect(() => {
-    if (hideFloating || open) return;
+    if (hideFloating || hideIntro || open) return;
     try {
       if (localStorage.getItem(DISMISS_KEY) === '1') return;
     } catch {
@@ -32,7 +37,7 @@ export default function FloatingCoach() {
     }, 3500);
 
     return () => clearTimeout(timer);
-  }, [hideFloating, open]);
+  }, [hideFloating, hideIntro, open]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -41,6 +46,18 @@ export default function FloatingCoach() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
+
+  useEffect(() => {
+    const openForVideo = (event: Event) => {
+      const { detail } = event as CustomEvent<VideoCoachRequest>;
+      if (!detail?.context) return;
+      setWatch(previous => ({ ...detail, path: pathname, nonce: (previous?.nonce ?? 0) + 1 }));
+      setShowPrompt(false);
+      setOpen(true);
+    };
+    window.addEventListener(ASK_VIDEO_COACH, openForVideo);
+    return () => window.removeEventListener(ASK_VIDEO_COACH, openForVideo);
+  }, [pathname]);
 
   if (hideFloating) return null;
 
@@ -54,6 +71,7 @@ export default function FloatingCoach() {
   };
 
   const openChat = () => {
+    setWatch(null);
     setShowPrompt(false);
     try {
       localStorage.setItem(DISMISS_KEY, '1');
@@ -72,12 +90,13 @@ export default function FloatingCoach() {
           role="dialog"
           aria-label="AI Coach Chat"
         >
-          <CoachChatWidget compact onClose={() => setOpen(false)} />
+          <CoachChatWidget key={activeWatch?.nonce ?? 'regular'} compact onClose={() => setOpen(false)}
+            watchContext={activeWatch?.context} initialQuestion={activeWatch?.draft} />
         </div>
       )}
 
       {/* Introductory Pop-up Bubble */}
-      {!open && showPrompt && (
+      {!open && !hideIntro && showPrompt && (
         <div className="pointer-events-auto c bg-butter px-3.5 py-2.5 max-w-[240px] shadow-[4px_4px_0_#2A2528] flex items-center gap-2">
           <button
             type="button"

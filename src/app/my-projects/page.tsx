@@ -5,11 +5,12 @@ import {
   getOrCreateFirebaseUserProfile,
 } from '@/lib/firebase/session';
 import { getUserSavedProjects } from '@/lib/catalogue/saved-projects';
+import WatchHistory from '@/components/tutorial/WatchHistory';
 import MyLibraryClient from './MyLibraryClient';
 
 export const instant = false;
 
-export default async function MyProjectsPage() {
+export default async function MyProjectsPage({ searchParams }: { searchParams: Promise<{ videosAfter?: string }> }) {
   await connection();
   const user = await getCurrentFirebaseUser();
 
@@ -26,11 +27,12 @@ export default async function MyProjectsPage() {
     redirect('/onboarding');
   }
 
-  const { savedProjects } = await getUserSavedProjects();
+  const [{ savedProjects }, { videosAfter }] = await Promise.all([getUserSavedProjects(), searchParams]);
 
   return (
-    <div className="w-full pb-12">
+    <div className="w-full pb-12 space-y-10">
       <MyLibraryClient initialSavedProjects={savedProjects} />
+      <WatchHistory uid={user.uid} after={videosAfter} />
     </div>
   );
 }

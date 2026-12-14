@@ -63,9 +63,10 @@ export interface MakeProposalRecord {
   user_id: string;
   slug: string;
   status: 'generated' | 'saved' | 'unsuitable' | 'failed';
-  image_storage_mode: 'firebase_storage' | 'firestore_private' | 'none';
+  image_storage_mode: 'firebase_storage' | 'firestore_private' | 'firestore_original' | 'none';
   image_storage_path: string | null;
   image_data_url: string | null;
+  image_file?: { id: string; size: number } | null;
   selected_option: string;
   user_details: string;
   analysis: MakeImageAnalysis;

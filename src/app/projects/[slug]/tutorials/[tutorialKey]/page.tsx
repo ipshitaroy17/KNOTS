@@ -5,7 +5,7 @@ import { getProjectBySlug } from '@/lib/catalogue/queries';
 import { getVerifiedTutorial, getVerifiedTutorialsByProjectId } from '@/lib/tutorials/queries';
 import { isProjectSavedByUser } from '@/lib/catalogue/saved-projects';
 import SaveButton from '@/components/catalogue/SaveButton';
-import ChapterVideo from '@/components/tutorial/ChapterVideo';
+import RememberedVideo from '@/components/tutorial/RememberedVideo';
 import WrittenInstructions from '@/components/tutorial/WrittenInstructions';
 import GuidedSteps from '@/components/tutorial/GuidedSteps';
 import TutorialViewSwitcher from '@/components/tutorial/TutorialViewSwitcher';
@@ -81,6 +81,7 @@ export default async function TutorialDetailPage({ params, searchParams }: Tutor
 
   function buildSiblingHref(siblingKey: string) {
     const p = new URLSearchParams(queryParams);
+    if (siblingKey !== currentTutorial.tutorialKey) p.delete('step');
     if (activeView !== 'video') {
       p.set('view', activeView);
     }
@@ -181,8 +182,8 @@ export default async function TutorialDetailPage({ params, searchParams }: Tutor
           {activeView === 'video' && (
             <div id="panel-video" role="tabpanel" aria-labelledby="tab-video">
               {hasVideo && videoId ? (
-                <ChapterVideo key={videoId} videoId={videoId} title={tutorial.title} channel={tutorial.videoCreatorName}
-                  chapters={videoChapters} chapterHeading="Jump to a pattern step" />
+                <RememberedVideo key={videoId} video={{ id: videoId, title: tutorial.title, channel: tutorial.videoCreatorName ?? '', chapters: videoChapters }}
+                  chapterHeading="Jump to a pattern step" tutorial={{ slug: currentProject.slug, key: currentTutorial.tutorialKey }} />
               ) : hasVideoUrlButNotAllowed ? (
                 <div className="c bg-pink p-6 flex flex-col gap-3 items-start">
                   <span className="tag bg-card text-xs">Embed disabled</span>
@@ -217,6 +218,8 @@ export default async function TutorialDetailPage({ params, searchParams }: Tutor
           {activeView === 'guided' && (
             <div id="panel-guided" role="tabpanel" aria-labelledby="tab-guided">
               <GuidedSteps
+                key={tutorial.id}
+                saveContext={{ slug: currentProject.slug, tutorialKey: currentTutorial.tutorialKey }}
                 steps={steps}
                 terminology={tutorial.terminology}
                 abbreviations={tutorial.abbreviations}

@@ -60,11 +60,34 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.user_id == request.auth.uid;
     }
 
-    // Community posts: public read, authenticated author create/delete
+    // Community is served by the authenticated KNOTS server.
     match /community_posts/{postId} {
-      allow read: if true;
-      allow create: if request.auth != null && request.resource.data.author_id == request.auth.uid;
-      allow update, delete: if request.auth != null && resource.data.author_id == request.auth.uid;
+      allow read, write: if false;
+    }
+    match /member_posts/{document=**} {
+      allow read, write: if false;
+    }
+    match /maker_profiles/{makerId} {
+      allow read, write: if false;
+    }
+    match /member_reports/{reportId} {
+      allow read, write: if false;
+    }
+    match /member_shared_photos/{photoId} {
+      allow read, write: if false;
+    }
+    // Listings, media pointers, and private inbox items use authenticated server routes.
+    match /showcase_creators/{makerId} {
+      allow read, write: if false;
+    }
+    match /showcase_listings/{listingId} {
+      allow read, write: if false;
+    }
+    match /showcase_photos/{photoId} {
+      allow read, write: if false;
+    }
+    match /member_inbox/{document=**} {
+      allow read, write: if false;
     }
 
     // Seller orders: owner only

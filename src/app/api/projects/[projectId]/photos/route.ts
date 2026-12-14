@@ -8,10 +8,16 @@ import { getCurrentFirebaseUser } from '@/lib/firebase/session';
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const privatePhotoHeaders = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
 
 function sanitizeFileName(rawName: string): string {
   const cleaned = rawName.toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
   return cleaned.slice(0, 60) || 'progress-photo.jpg';
+}
+
+function ownedProgressPhotoPath(uid: string, path: unknown): path is string {
+  const prefix = `users/${uid}/progress_photos/`;
+  return typeof path === 'string' && path.startsWith(prefix) && /^\d+-[a-z0-9._-]+$/.test(path.slice(prefix.length));
 }
 
 function getBucketName(): string {
@@ -59,7 +65,7 @@ export async function GET(
         const storagePath = String(d.storage_path || '');
         let signedUrl = '';
 
-        if (storagePath.startsWith(`users/${user.uid}/progress_photos/`)) {
+        if (ownedProgressPhotoPath(user.uid, storagePath)) {
           try {
             const [url] = await bucket.file(storagePath).getSignedUrl({
               action: 'read',
@@ -83,7 +89,7 @@ export async function GET(
       })
     );
 
-    return NextResponse.json({ photos });
+    return NextResponse.json({ photos }, { headers: privatePhotoHeaders });
   } catch (err) {
     console.error('[api/projects/photos GET] Error:', err);
     return NextResponse.json({ photos: [] });
@@ -205,7 +211,7 @@ export async function POST(
         ...docData,
         signed_url: signedUrl,
       },
-    });
+    }, { headers: privatePhotoHeaders });
   } catch (err) {
     console.error('[api/projects/photos POST] Upload error:', err);
     return NextResponse.json(
@@ -258,10 +264,9 @@ export async function DELETE(
       return NextResponse.json({ error: 'Not authorized.' }, { status: 403 });
     }
 
-    const storagePath = String(data.storage_path || '');
-    if (storagePath) {
+    if (ownedProgressPhotoPath(user.uid, data.storage_path)) {
       const bucket = getStorage(adminApp).bucket(bucketName);
-      await bucket.file(storagePath).delete({ ignoreNotFound: true });
+      await bucket.file(data.storage_path).delete({ ignoreNotFound: true });
     }
 
     await docRef.delete();

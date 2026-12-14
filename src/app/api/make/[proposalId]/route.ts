@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getFirestore } from 'firebase-admin/firestore';
-import { getStorage } from 'firebase-admin/storage';
 import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
-import { getFirebaseClientConfig } from '@/lib/firebase/config';
 import { getCurrentFirebaseUser } from '@/lib/firebase/session';
 import type { MakeProposalRecord } from '@/lib/make/types';
 
@@ -32,25 +30,9 @@ export async function GET(
     return NextResponse.json({ error: 'Not authorized.' }, { status: 403 });
   }
 
-  let signedImageUrl: string | null = record.image_data_url ?? null;
-  if (
-    !signedImageUrl &&
-    record.image_storage_mode === 'firebase_storage' &&
-    record.image_storage_path?.startsWith(`users/${user.uid}/make_inspiration/`)
-  ) {
-    const bucketName = getFirebaseClientConfig().config.storageBucket;
-    if (bucketName) {
-      try {
-        const [url] = await getStorage(adminApp)
-          .bucket(bucketName)
-          .file(record.image_storage_path)
-          .getSignedUrl({ action: 'read', expires: Date.now() + 3600_000 });
-        signedImageUrl = url;
-      } catch {
-        signedImageUrl = null;
-      }
-    }
-  }
-
-  return NextResponse.json({ proposal: record, signedImageUrl });
+  const hasImage = record.image_storage_path || record.image_file || record.image_data_url;
+  return NextResponse.json({
+    proposal: record,
+    signedImageUrl: hasImage ? `/api/make/${encodeURIComponent(proposalId)}/image` : null,
+  }, { headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
 }

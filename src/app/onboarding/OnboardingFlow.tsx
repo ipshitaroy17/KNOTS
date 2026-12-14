@@ -73,8 +73,9 @@ export default function OnboardingFlow({
   const handleMultipleToggle = (optionId: string, optionLabel: string) => {
     setErrorMessage(null);
     setAnswers((prev) => {
-      const existing = (prev[currentQuestion.id] as MultipleAnswer)?.values || [];
-      const existingLabels = (prev[currentQuestion.id] as MultipleAnswer)?.labels || [];
+      const saved = prev[currentQuestion.id];
+      const existing = saved && !('skipped' in saved) && 'values' in saved ? saved.values : [];
+      const existingLabels = saved && !('skipped' in saved) && 'labels' in saved ? saved.labels : [];
 
       let nextValues: string[];
       let nextLabels: string[];
@@ -194,27 +195,25 @@ export default function OnboardingFlow({
 
     try {
       if (currentStep < TOTAL_QUESTIONS) {
-        saveOnboardingStepAction({
-          step: currentStep,
-          answer: rawAnswer,
-          skipped,
-        }).catch(() => {});
+        if (!isEditMode) {
+          const result = await saveOnboardingStepAction({ step: currentStep, answer: rawAnswer, skipped });
+          if (!result.success) {
+            setErrorMessage(result.error || 'Couldn’t save this answer. Try again.');
+            return;
+          }
+        }
         setCurrentStep((prev) => prev + 1);
-        setIsSaving(false);
       } else {
-        const result = await completeOnboardingAction({
-          answers: latestAnswers,
-          isEditMode,
-        });
+        const result = await completeOnboardingAction({ answers: latestAnswers });
         if (result.success) {
           setIsCompletedScreen(true);
         } else {
           setErrorMessage(result.error || 'Failed to save onboarding responses.');
         }
-        setIsSaving(false);
       }
     } catch {
       setErrorMessage('Network error while saving. Please try again.');
+    } finally {
       setIsSaving(false);
     }
   };

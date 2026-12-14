@@ -116,8 +116,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           My library
         </Link>
         <Link
-          href="/projects/beginner-practice-square"
-          className={`nav-link ${isCurrent('/projects') ? 'on' : ''}`}
+          href="/workspace"
+          className={`nav-link ${(isCurrent('/workspace') || isCurrent('/projects')) ? 'on' : ''}`}
         >
           <i className="dd bg-lilac">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2A2528" strokeWidth="2.6" strokeLinecap="square">

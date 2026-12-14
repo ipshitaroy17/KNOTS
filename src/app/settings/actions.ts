@@ -37,7 +37,7 @@ export async function getUserSettingsAction(): Promise<{
 }
 
 export async function saveUserSettingsAction(
-  settings: UserSettings
+  input: Partial<UserSettings>
 ): Promise<{ success: boolean; error?: string }> {
   const user = await getCurrentFirebaseUser();
   if (!user) {
@@ -48,6 +48,13 @@ export async function saveUserSettingsAction(
   if (!adminApp) {
     return { success: false, error: 'Database unavailable.' };
   }
+
+  const settings: Partial<UserSettings> = {};
+  if (input?.stitch_terms === 'US' || input?.stitch_terms === 'UK') settings.stitch_terms = input.stitch_terms;
+  for (const key of ['replies', 'likes', 'high_contrast'] as const) {
+    if (typeof input?.[key] === 'boolean') settings[key] = input[key];
+  }
+  if (!Object.keys(settings).length) return { success: false, error: 'Choose a supported setting.' };
 
   try {
     const db = getFirestore(adminApp);

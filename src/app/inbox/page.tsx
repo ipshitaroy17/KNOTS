@@ -1,34 +1,16 @@
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { getCurrentFirebaseUser } from '@/lib/firebase/session';
-import { getGmailConnectionStatus } from '@/lib/gmail/client';
+import { getMemberContext } from '@/lib/community/data';
+import { readInbox } from '@/lib/community/inbox';
 import InboxClient from './InboxClient';
 
 export const instant = false;
 
-interface InboxPageProps {
-  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
-}
-
-export default async function InboxPage({ searchParams }: InboxPageProps) {
+export default async function InboxPage({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
   await connection();
-  const user = await getCurrentFirebaseUser();
-  if (!user) {
-    redirect('/login?redirect=/inbox');
-  }
-
-  const resolvedParams = searchParams ? await searchParams : {};
-  const errorParam =
-    typeof resolvedParams.error === 'string' ? resolvedParams.error : undefined;
-  const connectedParam = resolvedParams.connected === '1';
-
-  const status = await getGmailConnectionStatus(user.uid);
-
-  return (
-    <InboxClient
-      initialStatus={status}
-      initialError={errorParam}
-      justConnected={connectedParam}
-    />
-  );
+  const member = await getMemberContext();
+  if (!member) redirect('/login?redirect=/inbox');
+  const { before } = await searchParams;
+  const data = await readInbox(member.db, member.uid, before);
+  return <InboxClient {...data} />;
 }

@@ -7,10 +7,14 @@ const PROTECTED_PATHS = [
   '/dashboard',
   '/onboarding',
   '/my-projects',
+  '/workspace',
   '/stash',
   '/settings',
   '/profile',
+  '/community',
   '/inbox',
+  '/creators',
+  '/sell',
 ];
 const AUTH_PATHS = ['/login', '/signup'];
 

@@ -1,16 +1,20 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import ChapterVideo from './ChapterVideo';
+import RememberedVideo from './RememberedVideo';
 import { matchStarterVideos, normalizeVideoQuery, type CrochetVideo, type SearchResults } from '@/lib/youtube/discovery';
 
 type LoadState = { data: SearchResults; pending: boolean; error: string };
 
-export default function VideoDiscovery({ query }: { query: string }) {
+type Recommendation = { title: string; reason: string; limit: number };
+
+export default function VideoDiscovery({ query, recommendation }: { query: string; recommendation?: Recommendation }) {
+  const headingId = recommendation ? 'dashboard-recommended-topic' : 'crochet-videos';
+  const Heading = recommendation ? 'h3' : 'h2';
   const search = normalizeVideoQuery(query);
   const canSearch = search.length >= 2 && /[\p{L}\p{N}]/u.test(search);
   const [state, setState] = useState<LoadState>(() => ({
-    data: { videos: search ? matchStarterVideos(search) : matchStarterVideos(''), source: 'starter', nextPageToken: null },
+    data: { videos: search ? [] : matchStarterVideos(''), source: 'starter', nextPageToken: null },
     pending: canSearch,
     error: '',
   }));
@@ -71,16 +75,18 @@ export default function VideoDiscovery({ query }: { query: string }) {
     requestAnimationFrame(() => heading.current?.focus());
   }
 
+  const videos = recommendation ? state.data.videos.slice(0, recommendation.limit) : state.data.videos;
+
   return (
-    <section aria-labelledby="crochet-videos" className="mb-10 space-y-5">
+    <section aria-labelledby={headingId} className={recommendation ? 'space-y-4' : 'mb-10 space-y-5'}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="tag bg-lilac text-xs">Watch in KNOTS</span>
-          <h2 id="crochet-videos" className="dsp mt-2 text-2xl text-ink sm:text-3xl">
-            {search ? `Crochet videos for “${search}”` : 'Crochet video tutorials'}
-          </h2>
+          {!recommendation && <span className="tag bg-lilac text-xs">Watch in KNOTS</span>}
+          <Heading id={headingId} className={recommendation ? 'font-display text-xl font-bold text-ink' : 'dsp mt-2 text-2xl text-ink sm:text-3xl'}>
+            {recommendation?.title ?? (search ? `Crochet videos for “${search}”` : 'Crochet video tutorials')}
+          </Heading>
           <p className="text-sm text-ink/75">
-            {search ? 'Pick a video to watch here. Videos and playback are provided by YouTube.' : 'Try searching for lily or granny square, or pick a starter video below.'}
+            {recommendation?.reason ?? (search ? 'Pick a video to watch here. Videos and playback are provided by YouTube.' : 'Try searching for lily or granny square, or pick a starter video below.')}
           </p>
         </div>
         <a href={`https://www.youtube.com/results?${new URLSearchParams({ search_query: `${search} crochet tutorial`.trim() })}`}
@@ -99,8 +105,7 @@ export default function VideoDiscovery({ query }: { query: string }) {
               document.getElementById(`watch-${selected.id}`)?.focus();
             }}>Close player</button>
           </div>
-          <ChapterVideo key={selected.id} videoId={selected.id} title={selected.title}
-            channel={selected.channel} chapters={selected.chapters} chapterHeading="Timestamps from the creator" />
+          <RememberedVideo key={selected.id} video={selected} />
         </div>
       )}
 
@@ -108,14 +113,15 @@ export default function VideoDiscovery({ query }: { query: string }) {
       {state.error && <p role="status" className="text-sm">{state.error}</p>}
       {state.data.reason && (
         <p className="text-sm text-ink/75">
-          {state.data.reason === 'disabled' ? 'Live search isn’t enabled yet. Showing matches from the starter collection.' : 'Live search is unavailable right now. Showing matches from the starter collection.'}
+          {state.data.reason === 'disabled' ? 'Live YouTube search is disabled.' : 'Live YouTube search is unavailable right now.'}
+          {videos.length > 0 && ' Showing matches from the starter collection.'}
         </p>
       )}
       {!state.pending && !state.data.videos.length && (
-        <p className="c bg-card p-4 text-sm">No video matches. Try a broader topic, like crochet flowers.</p>
+        <p className="c bg-card p-4 text-sm">{recommendation ? 'No videos for this topic right now. Try another topic or browse Discover.' : 'No video matches. Try a broader topic, like crochet flowers.'}</p>
       )}
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {state.data.videos.map((video) => (
+        {videos.map((video) => (
           <li key={video.id} className="h-full">
             <button type="button" id={`watch-${video.id}`} aria-pressed={selected?.id === video.id}
               onClick={() => watch(video)}
@@ -131,7 +137,7 @@ export default function VideoDiscovery({ query }: { query: string }) {
           </li>
         ))}
       </ul>
-      {state.data.nextPageToken && (
+      {!recommendation && state.data.nextPageToken && (
         <button type="button" disabled={state.pending} onClick={loadMore} className="bt bg-sage px-4">
           {state.pending ? 'Loading…' : 'Load more videos'}
         </button>

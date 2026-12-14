@@ -4,6 +4,8 @@ import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
 import { isSameOriginRequest } from '@/lib/firebase/csrf';
 import { getCurrentFirebaseUser } from '@/lib/firebase/session';
 import { loadAuthenticatedCoachContext } from '@/lib/coach/context';
+import { parseCoachWatchContext, formatCoachWatchContext } from '@/lib/coach/watch-context';
+import { findTutorialForVideo } from '@/lib/tutorials/queries';
 import { askGeminiCrochetCoach, isGeminiConfigured } from '@/lib/coach/gemini';
 
 export interface StoredCoachMessage {
@@ -149,13 +151,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { message?: unknown; proposalId?: unknown };
+  let body: { message?: unknown; proposalId?: unknown; watchContext?: unknown };
   try {
-    body = (await request.json()) as { message?: unknown; proposalId?: unknown };
+    body = (await request.json()) as { message?: unknown; proposalId?: unknown; watchContext?: unknown };
   } catch {
     return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  }
+  const watch = parseCoachWatchContext(body.watchContext);
   const proposalId =
     typeof body.proposalId === 'string' && body.proposalId.trim()
       ? body.proposalId.trim()
@@ -180,10 +186,12 @@ export async function POST(request: NextRequest) {
   try {
     const db = getFirestore(adminApp);
     const convoRef = db.collection('coach_conversations').doc(user.uid);
-    const [convoSnap, context] = await Promise.all([
+    const [convoSnap, context, linked] = await Promise.all([
       convoRef.get(),
       loadAuthenticatedCoachContext(user.uid, proposalId),
+      watch ? findTutorialForVideo(watch.videoId, watch.tutorial) : null,
     ]);
+    const verifiedCues = linked?.tutorial.steps ?? [];
 
     const existing = normalizeStoredMessages(convoSnap.data()?.messages);
 
@@ -191,6 +199,7 @@ export async function POST(request: NextRequest) {
       history: existing.map((m) => ({ role: m.role, text: m.text })),
       userMessage: rawMessage,
       userContextBlock: context.promptBlock,
+      watchContextBlock: watch ? formatCoachWatchContext(watch, verifiedCues) : undefined,
     });
 
     if (!geminiRes.ok || !geminiRes.reply) {

@@ -21,10 +21,17 @@ export function normalizeVideoQuery(query: string): string {
   return query.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 80).trim();
 }
 
+const starterTags: Record<string, string> = {
+  h1iXqDpZNo4: 'flowers beginner easy',
+  OEqUUawZHD8: 'flowers beginner easy',
+  GALGQdP_POw: 'home decor beginner easy',
+  LLiAJg0CyJE: 'home decor beginner easy',
+};
+
 export function matchStarterVideos(query: string): CrochetVideo[] {
   const words = normalizeVideoQuery(query).match(/[\p{L}\p{N}]+/gu) ?? [];
-  return starterVideos.filter(({ title, channel }) =>
-    words.every((word) => `${title} ${channel}`.toLowerCase().includes(word))
+  return starterVideos.filter(({ id, title, channel }) =>
+    words.every((word) => `${title} ${channel} ${starterTags[id] ?? ''}`.toLowerCase().includes(word))
   );
 }
 

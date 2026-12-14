@@ -1,230 +1,127 @@
 'use server';
 
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
-import { getCurrentFirebaseUser, getOrCreateFirebaseUserProfile } from '@/lib/firebase/session';
+import { revalidatePath } from 'next/cache';
+import { getMemberContext, postsCollection, reportId, reportsCollection, sharedPhotosCollection } from '@/lib/community/data';
+import { publicText, reportReasons, validId } from '@/lib/community/model';
+import { deleteSharedObject } from '@/lib/community/photos';
+import { recordCommunityAlert } from '@/lib/community/inbox';
 
-export type CommunityPostType = 'Show and tell' | 'Question' | 'Review';
+type Result = { success: true; message?: string } | { success: false; error: string };
 
-export interface CommunityComment {
-  author_name: string;
-  text: string;
-  created_at: string;
+function failure(error: string): Result {
+  return { success: false, error };
 }
 
-export interface CommunityPost {
-  id: string;
-  author_id: string;
-  author_name: string;
-  type: CommunityPostType;
-  text: string;
-  likes_count: number;
-  liked_by_me: boolean;
-  comments: CommunityComment[];
-  created_at: string;
-}
-
-const VALID_TYPES = new Set<CommunityPostType>(['Show and tell', 'Question', 'Review']);
-
-export async function getCommunityPostsAction(): Promise<{
-  authenticated: boolean;
-  posts: CommunityPost[];
-}> {
-  const user = await getCurrentFirebaseUser();
-  const adminApp = getOptionalFirebaseAdminApp();
-  if (!adminApp) {
-    return { authenticated: Boolean(user), posts: [] };
-  }
-
+export async function toggleCommunityLikeAction(postId: string, liked: boolean): Promise<Result> {
+  const member = await getMemberContext();
+  if (!member || !validId(postId) || typeof liked !== 'boolean') return failure('This post is unavailable.');
   try {
-    const db = getFirestore(adminApp);
-    const snap = await db
-      .collection('community_posts')
-      .orderBy('created_at', 'desc')
-      .limit(50)
-      .get();
-
-    const posts: CommunityPost[] = snap.docs.map((doc) => {
-      const d = doc.data();
-      const likedBy = Array.isArray(d.liked_by) ? (d.liked_by as string[]) : [];
-      const rawComments = Array.isArray(d.comments) ? d.comments : [];
-      return {
-        id: doc.id,
-        author_id: String(d.author_id || ''),
-        author_name: String(d.author_name || 'Maker'),
-        type: VALID_TYPES.has(d.type as CommunityPostType)
-          ? (d.type as CommunityPostType)
-          : 'Show and tell',
-        text: String(d.text || ''),
-        likes_count: typeof d.likes_count === 'number' ? d.likes_count : likedBy.length,
-        liked_by_me: user ? likedBy.includes(user.uid) : false,
-        comments: rawComments.map((c: Record<string, unknown>) => ({
-          author_name: String(c.author_name || 'Maker'),
-          text: String(c.text || ''),
-          created_at: String(c.created_at || ''),
-        })),
-        created_at: String(d.created_at || ''),
-      };
-    });
-
-    return { authenticated: Boolean(user), posts };
-  } catch (err) {
-    console.error('[getCommunityPostsAction] Firestore error:', err);
-    return { authenticated: Boolean(user), posts: [] };
-  }
-}
-
-export async function createCommunityPostAction(input: {
-  type: CommunityPostType;
-  text: string;
-}): Promise<{ success: boolean; post?: CommunityPost; error?: string }> {
-  const user = await getCurrentFirebaseUser();
-  if (!user) {
-    return { success: false, error: 'Please sign in to post in the community.' };
-  }
-
-  const text = input.text.trim().slice(0, 1000);
-  if (!text) {
-    return { success: false, error: 'Write something before posting.' };
-  }
-
-  const type = VALID_TYPES.has(input.type) ? input.type : 'Show and tell';
-  const adminApp = getOptionalFirebaseAdminApp();
-  if (!adminApp) return { success: false, error: 'Database unavailable.' };
-
-  try {
-    const profile = await getOrCreateFirebaseUserProfile(user.uid, {
-      displayName: typeof user.name === 'string' ? user.name : null,
-      email: user.email ?? null,
-    });
-    const authorName =
-      profile?.display_name || user.email?.split('@')[0] || 'Maker';
-    const now = new Date().toISOString();
-
-    const db = getFirestore(adminApp);
-    const docRef = db.collection('community_posts').doc();
-    await docRef.set({
-      author_id: user.uid,
-      author_name: authorName,
-      type,
-      text,
-      likes_count: 0,
-      liked_by: [],
-      comments: [],
-      created_at: now,
-    });
-
-    return {
-      success: true,
-      post: {
-        id: docRef.id,
-        author_id: user.uid,
-        author_name: authorName,
-        type,
-        text,
-        likes_count: 0,
-        liked_by_me: false,
-        comments: [],
-        created_at: now,
-      },
-    };
-  } catch (err) {
-    console.error('[createCommunityPostAction] Firestore error:', err);
-    return { success: false, error: 'Failed to publish post.' };
-  }
-}
-
-export async function toggleCommunityLikeAction(
-  postId: string
-): Promise<{ success: boolean; liked?: boolean; likes_count?: number; error?: string }> {
-  const user = await getCurrentFirebaseUser();
-  if (!user) {
-    return { success: false, error: 'Please sign in to like posts.' };
-  }
-
-  const adminApp = getOptionalFirebaseAdminApp();
-  if (!adminApp) return { success: false, error: 'Database unavailable.' };
-
-  try {
-    const db = getFirestore(adminApp);
-    const docRef = db.collection('community_posts').doc(postId);
-
-    const result = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(docRef);
-      if (!snap.exists) {
-        throw new Error('POST_NOT_FOUND');
+    const { db, uid } = member;
+    const ref = db.collection(postsCollection).doc(postId);
+    const like = ref.collection('likes').doc(uid);
+    const changed = await db.runTransaction(async transaction => {
+      const [post, existing] = await transaction.getAll(ref, like);
+      if (!post.exists) return false;
+      if (liked !== existing.exists) {
+        if (liked) {
+          await recordCommunityAlert(transaction, db, { kind: 'like', recipient: post.get('authorId'), actor: uid, postId, eventId: uid });
+          transaction.create(like, { createdAt: new Date().toISOString() });
+        }
+        else transaction.delete(like);
+        transaction.update(ref, { likes: Math.max(0, (Number(post.get('likes')) || 0) + (liked ? 1 : -1)) });
       }
-      const d = snap.data()!;
-      const likedBy = Array.isArray(d.liked_by) ? (d.liked_by as string[]) : [];
-      const alreadyLiked = likedBy.includes(user.uid);
-
-      if (alreadyLiked) {
-        const nextCount = Math.max(0, likedBy.length - 1);
-        tx.update(docRef, {
-          liked_by: FieldValue.arrayRemove(user.uid),
-          likes_count: nextCount,
-        });
-        return { liked: false, likes_count: nextCount };
-      } else {
-        const nextCount = likedBy.length + 1;
-        tx.update(docRef, {
-          liked_by: FieldValue.arrayUnion(user.uid),
-          likes_count: nextCount,
-        });
-        return { liked: true, likes_count: nextCount };
-      }
+      return true;
     });
-
-    return { success: true, ...result };
-  } catch (err) {
-    console.error('[toggleCommunityLikeAction] Firestore error:', err);
-    return { success: false, error: 'Failed to update like.' };
+    if (!changed) return failure('This post is unavailable.');
+    refreshCommunity(postId);
+    return { success: true };
+  } catch {
+    return failure('Couldn’t update your like.');
   }
 }
 
-export async function addCommunityCommentAction(input: {
-  postId: string;
-  text: string;
-}): Promise<{ success: boolean; comment?: CommunityComment; error?: string }> {
-  const user = await getCurrentFirebaseUser();
-  if (!user) {
-    return { success: false, error: 'Please sign in to comment.' };
-  }
-
-  const text = input.text.trim().slice(0, 500);
-  if (!text) return { success: false, error: 'Write a comment first.' };
-
-  const adminApp = getOptionalFirebaseAdminApp();
-  if (!adminApp) return { success: false, error: 'Database unavailable.' };
-
+export async function addCommunityCommentAction(postId: string, text: string): Promise<Result> {
+  const member = await getMemberContext();
+  if (!member || !validId(postId)) return failure('This post is unavailable.');
+  const reply = publicText(text, 500);
+  if (!reply) return failure('Write a reply of up to 500 characters without email addresses.');
   try {
-    const profile = await getOrCreateFirebaseUserProfile(user.uid, {
-      displayName: typeof user.name === 'string' ? user.name : null,
-      email: user.email ?? null,
+    const { db, uid } = member;
+    const ref = db.collection(postsCollection).doc(postId);
+    const created = await db.runTransaction(async transaction => {
+      const post = await transaction.get(ref);
+      if (!post.exists) return false;
+      const replyRef = ref.collection('replies').doc();
+      await recordCommunityAlert(transaction, db, { kind: 'reply', recipient: post.get('authorId'), actor: uid, postId, eventId: replyRef.id });
+      transaction.create(replyRef, { authorId: uid, text: reply, createdAt: new Date().toISOString() });
+      transaction.update(ref, { replyCount: (Number(post.get('replyCount')) || 0) + 1 });
+      return true;
     });
-    const authorName =
-      profile?.display_name || user.email?.split('@')[0] || 'Maker';
+    if (!created) return failure('This post is unavailable.');
+    refreshCommunity(postId);
+    return { success: true };
+  } catch {
+    return failure('Couldn’t save your reply.');
+  }
+}
 
-    const comment: CommunityComment = {
-      author_name: authorName,
-      text,
-      created_at: new Date().toISOString(),
-    };
-
-    const db = getFirestore(adminApp);
-    await db
-      .collection('community_posts')
-      .doc(input.postId)
-      .update({
-        comments: FieldValue.arrayUnion({
-          author_id: user.uid,
-          ...comment,
-        }),
+export async function reportCommunityPostAction(postId: string, reason: string): Promise<Result> {
+  const member = await getMemberContext();
+  if (!member || !validId(postId)) return failure('This post is unavailable.');
+  if (!reportReasons.some(option => option === reason)) return failure('Choose a reason for the report.');
+  try {
+    const { db, uid } = member;
+    const postRef = db.collection(postsCollection).doc(postId);
+    const report = db.collection(reportsCollection).doc(reportId(postId, uid));
+    const status = await db.runTransaction(async transaction => {
+      const [post, existing] = await transaction.getAll(postRef, report);
+      if (!post.exists || post.get('authorId') === uid) return 'unavailable';
+      if (existing.exists) return 'already';
+      transaction.create(report, {
+        postId, reporterId: uid, authorId: post.get('authorId'), reason,
+        caption: post.get('caption'), createdAt: new Date().toISOString(),
       });
-
-    return { success: true, comment };
-  } catch (err) {
-    console.error('[addCommunityCommentAction] Firestore error:', err);
-    return { success: false, error: 'Failed to post comment.' };
+      return 'saved';
+    });
+    if (status === 'unavailable') return failure('This post is unavailable for reporting.');
+    refreshCommunity(postId);
+    return { success: true, message: status === 'already' ? 'You already submitted a report.' : 'Report submitted privately.' };
+  } catch {
+    return failure('Couldn’t submit the report.');
   }
+}
+
+export async function deleteCommunityPostAction(postId: string): Promise<Result> {
+  const member = await getMemberContext();
+  if (!member || !validId(postId)) return failure('This post is unavailable.');
+  try {
+    const { db, uid, app } = member;
+    const ref = db.collection(postsCollection).doc(postId);
+    const removed = await db.runTransaction(async transaction => {
+      const post = await transaction.get(ref);
+      if (!post.exists || post.get('authorId') !== uid) return null;
+      transaction.delete(ref);
+      if (post.get('photo') === true && post.get('inStorage') !== true) {
+        transaction.delete(db.collection(sharedPhotosCollection).doc(postId));
+      }
+      return { inStorage: post.get('inStorage') === true };
+    });
+    if (!removed) return failure('Only the author can delete this post.');
+    // The parent is already gone, so reads and interactions are denied during cleanup.
+    await Promise.allSettled([
+      db.recursiveDelete(ref),
+      removed.inStorage ? deleteSharedObject(app, postId) : Promise.resolve(),
+    ]);
+    refreshCommunity(postId);
+    revalidatePath('/profile');
+    revalidatePath(`/profile/${uid}`);
+    return { success: true };
+  } catch {
+    return failure('Couldn’t delete this post.');
+  }
+}
+
+function refreshCommunity(postId: string) {
+  revalidatePath('/community');
+  revalidatePath(`/community/${postId}`);
 }

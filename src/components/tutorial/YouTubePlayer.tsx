@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useYouTubePlayback } from '@/lib/youtube/player-events';
+import type { PlaybackEvent, PlaybackSample } from '@/lib/youtube/playback';
 import { buildEmbedUrl, buildWatchUrl } from '@/lib/youtube/parseVideoId';
 
 interface YouTubePlayerProps {
@@ -8,13 +10,16 @@ interface YouTubePlayerProps {
   title: string;
   className?: string;
   startSeconds?: number;
+  onPlayback?: (sample: PlaybackSample, event: PlaybackEvent) => void;
+  onTrackingUnavailable?: () => void;
 }
 
 type PlayerState = 'loading' | 'ready' | 'error';
 
-export default function YouTubePlayer({ videoId, title, className = '', startSeconds }: YouTubePlayerProps) {
+export default function YouTubePlayer({ videoId, title, className = '', startSeconds, onPlayback, onTrackingUnavailable }: YouTubePlayerProps) {
   const watchUrl = buildWatchUrl(videoId, startSeconds);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  useYouTubePlayback(iframeRef, onPlayback, onTrackingUnavailable);
 
   const [embedUrl] = useState<string>(() =>
     typeof window !== 'undefined'
