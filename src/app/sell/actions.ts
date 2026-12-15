@@ -13,6 +13,7 @@ export async function setDirectoryVisibility(visible: boolean) {
     if (visible) await ref.set({ optedInAt: new Date().toISOString() });
     else await ref.delete();
     revalidatePath('/sell');
+    revalidatePath('/community/portfolio');
     revalidatePath('/creators', 'layout');
     return { ok: true };
   } catch {
@@ -37,6 +38,7 @@ export async function changeListingStatus(id: string, next: 'draft' | 'archived'
     });
     if (!changed) return { ok: false, error: 'Listing unavailable or changed. Refresh and try again.' };
     revalidatePath('/sell');
+    revalidatePath('/community/portfolio');
     revalidatePath('/creators', 'layout');
     return { ok: true };
   } catch {

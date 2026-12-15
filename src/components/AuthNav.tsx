@@ -9,7 +9,7 @@ export default async function AuthNav() {
 
   if (user) {
     return (
-      <div className="flex items-center gap-3">
+      <div className="knots-auth-actions flex items-center gap-3">
         <Link
           href="/my-projects"
           className="font-display font-bold text-sm text-ink px-3 py-1.5 rounded-full hover:bg-butter transition-colors hidden sm:inline"
@@ -37,7 +37,7 @@ export default async function AuthNav() {
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="knots-auth-actions flex items-center gap-3">
       <Link
         href="/login"
         className="bt bg-card px-4 py-2 text-sm min-h-[40px] rounded-[12px]"

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { makeStages, parsePost, postKinds, type Maker, type PostKind } from '@/lib/community/model';
 import MakerAvatar from './MakerAvatar';
+import CommunityIcon from './CommunityIcon';
 
 export default function PostComposer({ maker, defaultKind, openInitially, sourceProject }: {
   maker: Maker; defaultKind: PostKind; openInitially: boolean; sourceProject?: string;
@@ -55,7 +56,7 @@ export default function PostComposer({ maker, defaultKind, openInitially, source
     }
   }
 
-  if (!open) return <button type="button" className="bt bg-pink self-start" onClick={() => setOpen(true)}>New post</button>;
+  if (!open) return <button type="button" className="bt group inline-flex items-center gap-2 bg-pink self-start" onClick={() => setOpen(true)}><CommunityIcon kind="post" /> New post</button>;
   return <section className="c bg-butter p-4 sm:p-6" aria-label="New post">
     <form onSubmit={preview} hidden={Boolean(draft)}>
       <div className="space-y-4">
@@ -100,7 +101,7 @@ export default function PostComposer({ maker, defaultKind, openInitially, source
         {draft.hasTutorial && <span className="tag bg-sage text-xs">Try this tutorial</span>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="bt bg-pink" disabled={pending} onClick={() => void publish()}>{pending ? 'Publishing…' : 'Publish post'}</button>
+        <button type="button" className="bt group inline-flex items-center gap-2 bg-pink" disabled={pending} onClick={() => void publish()}><CommunityIcon kind="send" /> {pending ? 'Publishing…' : 'Publish post'}</button>
         <button type="button" className="tb bg-card" disabled={pending} onClick={() => { setDraft(null); setError(''); }}>Back to edit</button>
       </div>
     </div>}

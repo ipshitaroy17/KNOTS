@@ -4,8 +4,9 @@ import { useState, useTransition, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { addCommunityCommentAction, deleteCommunityPostAction, reportCommunityPostAction, toggleCommunityLikeAction } from '@/app/community/actions';
-import { makeStages, postKinds, reportReasons, tutorialPath, type Post, type PostReply } from '@/lib/community/model';
+import { makerPortfolioPath, makeStages, postKinds, reportReasons, tutorialPath, type Post, type PostReply } from '@/lib/community/model';
 import MakerAvatar from './MakerAvatar';
+import CommunityIcon from './CommunityIcon';
 
 export function Photo({ id, alt, tile = false }: { id: string; alt: string; tile?: boolean }) {
   return (
@@ -48,7 +49,7 @@ export default function PostCard({ post, replies }: { post: Post; replies?: Post
 
   return <article className="c min-w-0 space-y-4 bg-card p-4 sm:p-6">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <Link href={`/profile/${post.author.id}`} className="inline-flex min-w-0 items-center gap-3 font-display font-bold hover:underline">
+      <Link href={makerPortfolioPath(post.author.id)} className="inline-flex min-w-0 items-center gap-3 font-display font-bold hover:underline">
         <MakerAvatar maker={post.author} /><span className="break-words">{post.author.name}</span>
       </Link>
       <span className={`tag text-xs ${post.kind === 'make' ? 'bg-pink' : 'bg-butter'}`}>{post.stage ? makeStages[post.stage] : postKinds[post.kind]}</span>
@@ -58,13 +59,13 @@ export default function PostCard({ post, replies }: { post: Post; replies?: Post
     {post.tutorial && <Link className="tb inline-flex bg-sage text-sm" href={tutorialPath(post.tutorial)}>Try this tutorial →</Link>}
     <div className="flex flex-wrap gap-2">
       <button type="button" aria-pressed={post.liked} disabled={pending} onClick={() => run(() => toggleCommunityLikeAction(post.id, !post.liked))}
-        className={`tb text-sm ${post.liked ? 'bg-pink' : 'bg-card'}`}>Like · {post.likes}</button>
-      {replies ? <a href="#replies" className="tb bg-butter text-sm">Replies · {post.replyCount}</a>
-        : <Link href={`/community/${post.id}#replies`} className="tb bg-butter text-sm">Replies · {post.replyCount}</Link>}
+        className={`tb group inline-flex items-center gap-2 text-sm ${post.liked ? 'bg-pink' : 'bg-card'}`}><CommunityIcon kind="like" active={post.liked} /> Like · {post.likes}</button>
+      {replies ? <a href="#replies" className="tb group inline-flex items-center gap-2 bg-butter text-sm"><CommunityIcon kind="reply" /> Replies · {post.replyCount}</a>
+        : <Link href={`/community/${post.id}#replies`} className="tb group inline-flex items-center gap-2 bg-butter text-sm"><CommunityIcon kind="reply" /> Replies · {post.replyCount}</Link>}
       {post.owner
         ? <button type="button" aria-expanded={deleteOpen} onClick={() => setDeleteOpen(!deleteOpen)} className="tb bg-card text-sm">Delete post</button>
         : post.reported ? <span className="self-center text-xs font-bold">Report submitted</span>
-          : <button type="button" aria-expanded={reportOpen} onClick={() => setReportOpen(!reportOpen)} className="tb bg-card text-sm">Report</button>}
+          : <button type="button" aria-expanded={reportOpen} onClick={() => setReportOpen(!reportOpen)} className="tb group inline-flex items-center gap-2 bg-card text-sm"><CommunityIcon kind="report" /> Report</button>}
     </div>
     {deleteOpen && <div className="c bg-pink p-3 space-y-2">
       <p className="text-sm">Delete this post from Community and My Makes?</p>
@@ -93,7 +94,7 @@ export default function PostCard({ post, replies }: { post: Post; replies?: Post
       <h2 className="dsp text-xl">Replies</h2>
       {replies.length ? <ol className="space-y-3">
         {replies.map(item => <li key={item.id} className="c bg-butter p-3">
-          <Link href={`/profile/${item.author.id}`} className="inline-flex items-center gap-2 font-bold hover:underline">
+          <Link href={makerPortfolioPath(item.author.id)} className="inline-flex items-center gap-2 font-bold hover:underline">
             <MakerAvatar maker={item.author} />{item.author.name}
           </Link>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm">{item.text}</p>
@@ -104,7 +105,7 @@ export default function PostCard({ post, replies }: { post: Post; replies?: Post
         <label className="block text-sm font-bold">Write a reply
           <textarea name="reply" maxLength={500} required rows={2} className="in mt-1" />
         </label>
-        <button type="submit" className="tb bg-sage text-sm" disabled={pending}>Send reply</button>
+        <button type="submit" className="tb group inline-flex items-center gap-2 bg-sage text-sm" disabled={pending}><CommunityIcon kind="send" /> Send reply</button>
       </form>
     </section>}
     {notice && <p role="status" className="text-sm">{notice}</p>}

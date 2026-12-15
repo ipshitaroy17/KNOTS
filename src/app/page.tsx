@@ -11,7 +11,7 @@ export const instant = false;
 
 function AuthNavFallback() {
   return (
-    <div className="flex items-center gap-3">
+    <div className="knots-auth-actions flex items-center gap-3">
       <Link
         href="/login"
         className="bt bg-card px-4 py-2 text-sm min-h-[40px] rounded-[12px]"

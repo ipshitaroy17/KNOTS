@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, useTransition, type FormEvent } from 'react';
 import { updateUserProfileAction } from './actions';
-import { avatars, type Maker } from '@/lib/community/model';
+import { avatars, makerPortfolioPath, type Maker } from '@/lib/community/model';
 import MakerAvatar from '@/components/community/MakerAvatar';
 
 export default function ProfileClient({ maker, owner }: { maker: Maker; owner: boolean }) {
@@ -33,7 +33,7 @@ export default function ProfileClient({ maker, owner }: { maker: Maker; owner: b
     <div className="flex flex-wrap items-center gap-4">
       <MakerAvatar maker={maker} large />
       <div className="min-w-0 flex-1">
-        <h1 className="dsp break-words text-3xl sm:text-4xl">{maker.name}</h1>
+        {owner ? <h2 className="dsp break-words text-3xl sm:text-4xl">{maker.name}</h2> : <h1 className="dsp break-words text-3xl sm:text-4xl">{maker.name}</h1>}
         {maker.bio && <p className="mt-2 whitespace-pre-wrap break-words">{maker.bio}</p>}
         {maker.tags.length > 0 && <ul className="mt-3 flex flex-wrap gap-2">
           {maker.tags.map(tag => <li key={tag} className="tag bg-butter text-xs">{tag}</li>)}
@@ -41,11 +41,11 @@ export default function ProfileClient({ maker, owner }: { maker: Maker; owner: b
       </div>
     </div>
     {owner && <div className="flex flex-wrap gap-2">
-      <button type="button" aria-expanded={open} className="tb bg-butter" onClick={() => { setOpen(!open); setError(''); }}>Edit profile</button>
-      <Link href="/settings" className="tb bg-card">Learning preferences</Link>
+      <button type="button" aria-expanded={open} className="tb bg-butter" onClick={() => { setOpen(!open); setError(''); }}>Edit creator portfolio</button>
+      <Link href={makerPortfolioPath(maker.id)} className="tb bg-card">View as a member</Link>
     </div>}
     {owner && open && <form onSubmit={save} className="c space-y-3 bg-card p-4">
-      <p className="text-sm">Your maker profile is visible to signed-in KNOTS members.</p>
+      <p className="text-sm">Your maker name, bio, avatar, and tags are shown on your community portfolio. They are separate from your private KNOTS account.</p>
       <label className="block text-sm font-bold">Display name<input name="name" required maxLength={50} defaultValue={maker.name} className="in mt-1" /></label>
       <label className="block text-sm font-bold">Avatar<select name="avatar" defaultValue={maker.avatar} className="in mt-1">
         {Object.entries(avatars).map(([key, label]) => <option key={key} value={key}>{label}</option>)}

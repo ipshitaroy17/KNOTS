@@ -121,3 +121,34 @@ test('deleting progress-photo metadata only deletes a Storage object from the ca
   assert.equal((await deleteProgressPhoto(request, project)).status, 200);
   assert.deepEqual(fixture.deletedObjects, [ownedPath]);
 });
+
+test('library Make This thumbnails use the private image route and preserve the original', async () => {
+  const { default: sharp } = await import('sharp');
+  const { savedMakeThumbnailUrl } = await import('../src/lib/make/reference-url.ts');
+  const thumbnailPath = savedMakeThumbnailUrl({ category: 'custom-make', slug: 'make-fixture' });
+  assert.equal(thumbnailPath, '/api/make/fixture/image?size=thumb');
+  assert.equal(savedMakeThumbnailUrl({ category: 'flowers', slug: 'make-fixture' }), undefined);
+  assert.equal(savedMakeThumbnailUrl({ category: 'custom-make', slug: 'make-unsafe/slug' }), undefined);
+
+  const fixture = globalThis.makeImageFixture;
+  const original = await sharp({
+    create: { width: 1000, height: 600, channels: 3, background: '#f7c4d0' },
+  }).png().toBuffer();
+  fixture.storageBucket = 'test-bucket';
+  fixture.record = { user_id: 'owner', project: {}, image_storage_path: 'users/owner/make_inspiration/library.png' };
+  fixture.storage.set(fixture.record.image_storage_path, original);
+  const getThumbnail = () => GET(new Request('https://knots.test' + thumbnailPath), context);
+  fixture.user = null;
+  assert.equal((await getThumbnail()).status, 401);
+  fixture.user = { uid: 'another-account' };
+  assert.equal((await getThumbnail()).status, 404);
+  fixture.user = { uid: 'owner' };
+  const response = await getThumbnail();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.equal(response.headers.get('content-type'), 'image/webp');
+  const metadata = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+  assert.equal(metadata.width, 420);
+  assert.equal(metadata.height, 252);
+  assert.deepEqual(Buffer.from(await (await get()).arrayBuffer()), original);
+});

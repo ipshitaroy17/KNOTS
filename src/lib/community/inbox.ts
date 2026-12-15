@@ -28,6 +28,12 @@ export function validInboxId(id: unknown): id is string {
   return typeof id === 'string' && /^(like|reply):[\w-]{1,120}:[\w-]{1,120}$/.test(id);
 }
 
+export async function readUnreadCount(db: Firestore, uid: string) {
+  const inbox = db.collection(inboxCollection).doc(uid);
+  const readThrough = Number((await inbox.get()).get('readThrough')) || 0;
+  return (await inbox.collection('items').where('unreadAt', '>', readThrough).count().get()).data().count;
+}
+
 export async function readInbox(db: Firestore, uid: string, before?: string) {
   const ref = db.collection(inboxCollection).doc(uid);
   const items = ref.collection('items');

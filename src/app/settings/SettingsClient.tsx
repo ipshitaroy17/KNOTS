@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import type { UserSettings } from '@/lib/firebase/types';
-import { saveUserSettingsAction } from './actions';
+import { saveUserSettingsAction, type SettingsSummary } from './actions';
 
 function ToggleSwitch({ label, checked, pending, onChange }: {
   label: string; checked: boolean; pending: boolean; onChange: (value: boolean) => void;
@@ -15,7 +15,7 @@ function ToggleSwitch({ label, checked, pending, onChange }: {
   </div>;
 }
 
-export default function SettingsClient({ initialSettings }: { initialSettings: UserSettings }) {
+export default function SettingsClient({ initialSettings, summary }: { initialSettings: UserSettings; summary?: SettingsSummary }) {
   const [settings, setSettings] = useState(initialSettings);
   const [notice, setNotice] = useState('');
   const [pending, startTransition] = useTransition();
@@ -44,7 +44,19 @@ export default function SettingsClient({ initialSettings }: { initialSettings: U
     {notice && <p role="status" className="text-sm font-bold">{notice}</p>}
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
       <section className="c space-y-3 bg-lilac p-5">
-        <h2 className="dsp text-2xl">Learning</h2>
+        <h2 className="dsp text-2xl">Your learning preferences</h2>
+        {summary && <dl className="grid gap-2 sm:grid-cols-3">
+          {[
+            ['Skill level', summary.experienceLabel, 'bg-sage'],
+            ['Learning style', summary.learningModeLabel, 'bg-butter'],
+            ['Interested in', summary.interestsLabel, 'bg-card'],
+          ].map(([label, value, color]) => (
+            <div key={label} className={`c min-w-0 p-3 ${color}`}>
+              <dt className="text-xs font-bold uppercase">{label}</dt>
+              <dd className="break-words font-bold">{value}</dd>
+            </div>
+          ))}
+        </dl>}
         <Link href="/onboarding?edit=true" className="tb inline-flex bg-butter">Edit learning preferences</Link>
         <div className="space-y-2">
           <p className="text-sm font-bold">Stitch terms</p>
@@ -70,7 +82,20 @@ export default function SettingsClient({ initialSettings }: { initialSettings: U
         <Link href="/sell" className="tb inline-flex bg-card">Manage directory visibility in Seller Tools →</Link>
       </section>
       <section className="c space-y-4 bg-card p-5">
-        <h2 className="dsp text-2xl">Accessibility &amp; Account</h2>
+        <h2 className="dsp text-2xl">Account details</h2>
+        {summary && <dl className="grid gap-2 sm:grid-cols-3">
+          {[
+            ['Display name', summary.displayName],
+            ['Member since', summary.memberSince ?? 'Not available'],
+            ['Account status', 'Active member'],
+          ].map(([label, value]) => (
+            <div key={label} className="c min-w-0 bg-sage p-3">
+              <dt className="text-xs font-bold uppercase">{label}</dt>
+              <dd className="break-words font-bold">{value}</dd>
+            </div>
+          ))}
+        </dl>}
+        <Link href="/profile" className="tb inline-flex bg-lilac">Edit my KNOTS profile</Link>
         <ToggleSwitch label="Stronger outlines" checked={settings.high_contrast === true} pending={pending}
           onChange={high_contrast => persist({ high_contrast })} />
         <form action="/auth/signout" method="POST">

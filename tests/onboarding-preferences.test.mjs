@@ -46,7 +46,7 @@ test('completion replaces the preference map and saves canonical choices and exp
   assert.equal(fields.experience_level, 'intermediate');
   assert.deepEqual(fields.onboarding_preferences.answers.learning_style, { skipped: true });
   assert.deepEqual(fields.onboarding_preferences.answers.interests, { values: ['bags'], labels: ['Bags'] });
-  assert.deepEqual(state.revalidated, ['/dashboard', '/onboarding']);
+  assert.deepEqual(state.revalidated, ['/dashboard', '/settings', '/onboarding']);
 
   assert.deepEqual(await completeOnboardingAction({ answers: {
     ...answers, learning_style: { value: 'written' }, interests: { skipped: true },

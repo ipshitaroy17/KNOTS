@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import type { SavedProjectItem } from '@/lib/catalogue/saved-projects';
 import ProjectCard from '@/components/catalogue/ProjectCard';
+import { savedMakeThumbnailUrl } from '@/lib/make/reference-url';
 
 interface MyLibraryClientProps {
   initialSavedProjects: SavedProjectItem[];
@@ -74,6 +75,7 @@ export default function MyLibraryClient({ initialSavedProjects }: MyLibraryClien
                 project={sp.project}
                 index={idx}
                 initialIsSaved={true}
+                privateThumbnailUrl={savedMakeThumbnailUrl(sp.project)}
               />
             </div>
           ))}

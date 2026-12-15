@@ -65,6 +65,7 @@ interface ProjectCardProps {
   priority?: boolean;
   initialIsSaved?: boolean;
   searchQueryString?: string;
+  privateThumbnailUrl?: string;
 }
 
 export default function ProjectCard({
@@ -73,8 +74,10 @@ export default function ProjectCard({
   priority = false,
   initialIsSaved = false,
   searchQueryString,
+  privateThumbnailUrl,
 }: ProjectCardProps) {
   const [hasImgError, setHasImgError] = useState(false);
+  const [failedPrivateUrl, setFailedPrivateUrl] = useState<string>();
   const bgClass = PASTEL_BGS[index % PASTEL_BGS.length];
 
   const projectHref = searchQueryString
@@ -87,7 +90,17 @@ export default function ProjectCard({
     <article className="c pc flex flex-col h-full bg-card hover:-translate-y-1 hover:shadow-[11px_11px_0_#2A2528] transition-all duration-200">
       {/* ── Header Thumbnail Area ── */}
       <div className={`th relative w-full h-[140px] border-b-3 border-ink ${bgClass} overflow-hidden flex items-center justify-center`}>
-        {hasRealImage ? (
+        {privateThumbnailUrl && failedPrivateUrl !== privateThumbnailUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- Only the browser can send the owner’s session directly to the image route.
+          <img
+            src={privateThumbnailUrl}
+            alt={`Reference photo for ${project.title}`}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-contain"
+            onError={() => setFailedPrivateUrl(privateThumbnailUrl)}
+          />
+        ) : hasRealImage ? (
           <Image
             src={project.thumbnail_url!}
             alt={project.title}
@@ -114,7 +127,7 @@ export default function ProjectCard({
         {/* Top Right: Tutorial Pill */}
         <div className="absolute top-2.5 right-2.5 z-10">
           <span className="tag text-xs bg-card px-2.5 py-0.5">
-            Tutorial coming soon
+            {privateThumbnailUrl ? 'Make This' : 'Tutorial coming soon'}
           </span>
         </div>
 

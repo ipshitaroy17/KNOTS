@@ -16,6 +16,8 @@ export default function FloatingCoach() {
   const activeWatch = watch?.path === pathname ? watch : null;
 
   const hideFloating =
+    pathname === '/' ||
+    pathname === '/about' ||
     pathname === '/coach' ||
     pathname === '/login' ||
     pathname === '/signup' ||

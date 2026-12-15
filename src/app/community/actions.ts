@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getMemberContext, postsCollection, reportId, reportsCollection, sharedPhotosCollection } from '@/lib/community/data';
-import { publicText, reportReasons, validId } from '@/lib/community/model';
+import { makerPortfolioPath, publicText, reportReasons, validId } from '@/lib/community/model';
 import { deleteSharedObject } from '@/lib/community/photos';
 import { recordCommunityAlert } from '@/lib/community/inbox';
 
@@ -113,8 +113,8 @@ export async function deleteCommunityPostAction(postId: string): Promise<Result>
       removed.inStorage ? deleteSharedObject(app, postId) : Promise.resolve(),
     ]);
     refreshCommunity(postId);
-    revalidatePath('/profile');
-    revalidatePath(`/profile/${uid}`);
+    revalidatePath('/community/portfolio');
+    revalidatePath(makerPortfolioPath(uid));
     return { success: true };
   } catch {
     return failure('Couldn’t delete this post.');

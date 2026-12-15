@@ -131,16 +131,16 @@ export default function SignUpPage() {
         {/* ── Auth Card ── */}
         <div className="c bg-card p-7 sm:p-9 flex flex-col gap-4 relative">
           {/* Tab switcher */}
-          <div className="flex gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
             <Link
               href="/signup"
-              className="tb on bg-butter flex-1 text-center"
+              className="tb on bg-butter min-h-11 !flex items-center justify-center whitespace-nowrap px-2 text-center"
             >
               Sign up
             </Link>
             <Link
               href="/login"
-              className="tb bg-card flex-1 text-center"
+              className="tb bg-card min-h-11 !flex items-center justify-center whitespace-nowrap px-2 text-center"
             >
               Log in
             </Link>

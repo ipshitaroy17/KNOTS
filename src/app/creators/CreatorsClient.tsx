@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import MakerAvatar from '@/components/community/MakerAvatar';
 import ListingPhoto from '@/components/showcase/ListingPhoto';
-import type { Maker } from '@/lib/community/model';
+import { makerPortfolioPath, type Maker } from '@/lib/community/model';
 import { categories, displayPrice, type Listing } from '@/lib/showcase/model';
 
 export default function CreatorsClient({ entries, search, page, hasMore }: {
@@ -11,7 +11,7 @@ export default function CreatorsClient({ entries, search, page, hasMore }: {
   return <div className="mx-auto max-w-5xl space-y-5 pb-12">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <h1 className="dsp text-3xl sm:text-5xl">Creators</h1>
-      <Link href="/sell" className="tb bg-butter">Seller Tools →</Link>
+      <Link href="/community/portfolio" className="tb bg-butter">My Portfolio →</Link>
     </div>
     <form action="/creators" className="flex flex-wrap items-end gap-2">
       <label className="min-w-0 flex-1 font-bold text-sm">Search creators
@@ -25,7 +25,7 @@ export default function CreatorsClient({ entries, search, page, hasMore }: {
         <header className="flex items-start gap-3">
           <MakerAvatar maker={maker} />
           <div className="min-w-0">
-            <h2 className="dsp break-words text-xl"><Link href={`/profile/${maker.id}`} className="hover:underline">{maker.name}</Link></h2>
+            <h2 className="dsp break-words text-xl"><Link href={makerPortfolioPath(maker.id)} className="hover:underline">{maker.name}</Link></h2>
             {maker.bio && <p className="mt-1 break-words whitespace-pre-wrap text-sm">{maker.bio}</p>}
             {!!maker.tags.length && <ul className="mt-2 flex flex-wrap gap-1.5">
               {maker.tags.map((tag, index) => <li key={index} className="tag bg-butter text-xs">{tag}</li>)}
@@ -44,7 +44,7 @@ export default function CreatorsClient({ entries, search, page, hasMore }: {
             </li>
           ))}
         </ul>}
-        <Link href={`/profile/${maker.id}`} className="tb inline-flex bg-pink text-sm">View maker portfolio →</Link>
+        <Link href={makerPortfolioPath(maker.id)} className="tb inline-flex bg-pink text-sm">View maker portfolio →</Link>
       </li>)}
     </ul>
     <nav aria-label="Creator search pages" className="flex flex-wrap gap-2">

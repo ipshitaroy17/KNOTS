@@ -9,9 +9,17 @@ globalThis.knotsCommunityTest = fake;
 function reference(path) {
   const id = path.split('/').at(-1);
   return {
-    id, path, collection: name => ({ doc: key => reference(`${path}/${name}/${key ?? 'generated-reply'}`) }),
+    id, path, collection: name => ({
+      doc: key => reference(`${path}/${name}/${key ?? 'generated-reply'}`),
+      where: (field, operator, threshold) => ({
+        count: () => ({ get: async () => ({
+          data: () => ({ count: [...documents].filter(([key, data]) =>
+            key.startsWith(`${path}/${name}/`) && operator === '>' && data[field] > threshold).length }),
+        }) }),
+      }),
+    }),
     get: async () => ({ id, exists: documents.has(path), data: () => documents.get(path), get: key => documents.get(path)?.[key] }),
-    set: async data => documents.set(path, data),
+    set: async (data, options) => documents.set(path, options?.merge ? {...documents.get(path), ...data} : data),
     delete: async () => documents.delete(path),
   };
 }
@@ -49,18 +57,19 @@ const hooks = registerHooks({
     return next(specifier, context);
   },
 });
-const { parsePost, parseTutorialLink } = await import('../src/lib/community/model.ts');
+const { makerPortfolioPath, parseAccountDisplayName, parsePost, parseTutorialLink } = await import('../src/lib/community/model.ts');
 const { makerFromData, postFromData } = await import('../src/lib/community/data.ts');
 const { processSharedPhoto } = await import('../src/lib/community/photos.ts');
 const { POST } = await import('../src/app/api/community/posts/route.ts');
 const { GET } = await import('../src/app/api/community/posts/[postId]/photo/route.ts');
 const { addCommunityCommentAction, deleteCommunityPostAction, reportCommunityPostAction, toggleCommunityLikeAction } = await import('../src/app/community/actions.ts');
-const { updateUserProfileAction } = await import('../src/app/profile/actions.ts');
+const { updateAccountDisplayName, updateUserProfileAction } = await import('../src/app/profile/actions.ts');
 const { parseListing } = await import('../src/lib/showcase/model.ts');
 const { POST: saveListing } = await import('../src/app/api/showcase/listings/route.ts');
 const { GET: readListingPhoto } = await import('../src/app/api/showcase/listings/[listingId]/photos/[photoId]/route.ts');
 const { changeListingStatus, setDirectoryVisibility } = await import('../src/app/sell/actions.ts');
 const { markInboxRead } = await import('../src/app/inbox/actions.ts');
+const { GET: unreadBadge } = await import('../src/app/api/inbox/unread/route.ts');
 hooks.deregister();
 
 const photo = await sharp({ create: { width: 40, height: 40, channels: 3, background: 'pink' } })
@@ -246,4 +255,53 @@ test('notifications respect settings, ignore self activity, deduplicate likes an
   assert.equal(documents.get(prefix + replyId).unreadAt, 0);
   await markInboxRead();
   assert.ok(documents.get(`member_inbox/${owner}`).readThrough >= firstLike.unreadAt);
+});
+
+
+test('KNOTS account names are separate from the public portfolio, and preserve private account settings', async () => {
+  assert.equal(makerPortfolioPath('maker-one'), '/community/makers/maker-one');
+  assert.equal(parseAccountDisplayName('  Ipshita  '), 'Ipshita');
+  assert.equal(parseAccountDisplayName('line\nbreak'), null);
+  assert.equal(parseAccountDisplayName('private@example.com'), null);
+
+  const user = 'name-owner';
+  const accountPath = `users/${user}`;
+  const portfolioPath = `maker_profiles/${user}`;
+  documents.set(accountPath, { display_name: 'Google Name', email: 'private@example.com', settings: { likes: false } });
+  documents.set(portfolioPath, { name: 'Crochet Studio' });
+  const form = new FormData();
+  form.set('displayName', '  Ipshita  ');
+  form.set('uid', 'other-user');
+  fake.uid = null;
+  assert.equal((await updateAccountDisplayName(form)).success, false);
+  fake.uid = user;
+  assert.deepEqual(await updateAccountDisplayName(form), { success: true, name: 'Ipshita' });
+  assert.equal(documents.get(accountPath).display_name, 'Ipshita');
+  assert.equal(documents.get(accountPath).email, 'private@example.com');
+  assert.deepEqual(documents.get(accountPath).settings, { likes: false });
+  assert.deepEqual(documents.get(portfolioPath), { name: 'Crochet Studio' });
+  assert.equal(documents.has('users/other-user'), false);
+  fake.uid = null;
+});
+
+test('the Inbox badge responds only for the session owner and clears as notifications are read', async () => {
+  const owner = 'badge-owner';
+  const viewer = 'badge-other';
+  const feed = `member_inbox/${owner}`;
+  documents.set(feed, { readThrough: 10 });
+  const like = 'like:badge-post:badge-other';
+  documents.set(`${feed}/items/${like}`, { unreadAt: 20 });
+  documents.set(`${feed}/items/reply:badge-post:old`, { unreadAt: 10 });
+
+  fake.uid = null;
+  assert.equal((await unreadBadge()).status, 401);
+  fake.uid = viewer;
+  assert.deepEqual(await (await unreadBadge()).json(), { unread: 0 });
+  fake.uid = owner;
+  const response = await unreadBadge();
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await response.json(), { unread: 1 });
+  assert.equal((await markInboxRead(like)).ok, true);
+  assert.deepEqual(await (await unreadBadge()).json(), { unread: 0 });
+  fake.uid = null;
 });

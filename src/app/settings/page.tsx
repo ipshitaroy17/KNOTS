@@ -13,5 +13,5 @@ export default async function SettingsPage() {
     redirect('/login?redirect=/settings');
   }
 
-  return <SettingsClient initialSettings={data.settings} />;
+  return <SettingsClient initialSettings={data.settings} summary={data.summary} />;
 }

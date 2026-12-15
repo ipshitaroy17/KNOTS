@@ -1,14 +1,17 @@
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { getMemberContext } from '@/lib/community/data';
-import MakerPortfolio from '@/components/community/MakerPortfolio';
+import { getCurrentFirebaseUser, getOrCreateFirebaseUserProfile } from '@/lib/firebase/session';
+import AccountProfileClient from './AccountProfileClient';
 
 export const instant = false;
 
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ after?: string | string[] }> }) {
+export default async function ProfilePage() {
   await connection();
-  const member = await getMemberContext();
-  if (!member) redirect('/login?redirect=/profile');
-  const { after } = await searchParams;
-  return <MakerPortfolio member={member} makerId={member.uid} after={typeof after === 'string' ? after : undefined} />;
+  const user = await getCurrentFirebaseUser();
+  if (!user) redirect('/login?redirect=/profile');
+  const googleName = typeof user.name === 'string' ? user.name : null;
+  const profile = await getOrCreateFirebaseUserProfile(user.uid, {
+    displayName: googleName, email: user.email ?? null,
+  });
+  return <AccountProfileClient displayName={profile?.display_name || googleName || ''} />;
 }

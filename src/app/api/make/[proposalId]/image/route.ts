@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import sharp from 'sharp';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getOptionalFirebaseAdminApp } from '@/lib/firebase/admin';
 import { isSameOriginRequest } from '@/lib/firebase/csrf';
@@ -26,13 +27,27 @@ async function loadOwnedProposal(context: RouteContext) {
   return { app, ref, record, uid: user.uid };
 }
 
-export async function GET(_request: NextRequest, context: RouteContext) {
+export async function GET(request: NextRequest, context: RouteContext) {
   try {
     const owned = await loadOwnedProposal(context);
     if (owned instanceof Response) return owned;
     const { app, ref, record, uid } = owned;
     const image = await readMakeReferenceImage(app, ref, record, uid);
     if (!image) return imageError(404, 'No reference photo is available.');
+    if (new URL(request.url).searchParams.get('size') === 'thumb') {
+      try {
+        const thumbnail = await sharp(image.bytes, { limitInputPixels: 32_000_000 })
+          .rotate()
+          .resize(420, 280, { fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 72 })
+          .toBuffer();
+        return new Response(new Uint8Array(thumbnail), {
+          headers: { ...privateHeaders, 'Content-Type': 'image/webp', 'X-Content-Type-Options': 'nosniff' },
+        });
+      } catch {
+        // A legacy image may not be resizable. The browser can still try the original.
+      }
+    }
     return new Response(new Uint8Array(image.bytes), {
       headers: { ...privateHeaders, 'Content-Type': image.mimeType, 'X-Content-Type-Options': 'nosniff' },
     });

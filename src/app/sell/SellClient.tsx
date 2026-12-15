@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { changeListingStatus, setDirectoryVisibility } from './actions';
+import { changeListingStatus } from './actions';
 import { categories, displayPrice, type SellerListing } from '@/lib/showcase/model';
 import ListingEditor from '@/components/showcase/ListingEditor';
 import ListingPhoto from '@/components/showcase/ListingPhoto';
@@ -37,11 +37,7 @@ export default function SellClient({ visible, listings }: { visible: boolean; li
       <p className="text-sm">{visible ? 'Your approved maker profile and published listings appear in Creators.'
         : 'Join Creators to share your maker profile and published listings with signed-in members.'}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={visible} disabled={pending} className="bt bg-pink"
-          onClick={() => update(() => setDirectoryVisibility(!visible), visible ? 'Hidden from Creators.' : 'Visible in Creators.')}>
-          {visible ? 'Leave creator directory' : 'Join creator directory'}
-        </button>
-        <Link className="tb bg-card" href="/profile">Edit maker profile</Link>
+        <Link className="tb bg-card" href="/community/portfolio">Manage Portfolio →</Link>
       </div>
     </section>
     {message && <p role="status" className="text-sm font-bold">{message}</p>}

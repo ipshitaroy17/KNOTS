@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Logo from '@/components/Logo';
+import CommunityIcon from '@/components/community/CommunityIcon';
+import { useUnreadInbox } from './useUnreadInbox';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -39,9 +41,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // Hide the app shell on landing, login, signup, and onboarding
   const hideShell =
     pathname === '/' ||
+    pathname === '/about' ||
     pathname === '/login' ||
     pathname === '/signup' ||
     pathname.startsWith('/onboarding');
+
+  const unread = useUnreadInbox(!hideShell, pathname);
+  const inboxLabel = unread ? `Inbox, ${unread} unread ${unread === 1 ? 'notification' : 'notifications'}` : 'Inbox';
 
   if (hideShell) {
     return <>{children}</>;
@@ -49,7 +55,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const isCurrent = (href: string) => {
     if (href === '/dashboard' && pathname === '/dashboard') return true;
-    if (href !== '/dashboard' && pathname.startsWith(href)) return true;
+    if (href === '/profile') return pathname === href;
+    if (href === '/community' && pathname === '/community/portfolio') return false;
+    if (href !== '/dashboard' && (pathname === href || pathname.startsWith(href + '/'))) return true;
     return false;
   };
 
@@ -182,6 +190,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
         <Link
           href="/community"
+          aria-current={isCurrent('/community') ? 'page' : undefined}
           className={`nav-link ${isCurrent('/community') ? 'on' : ''}`}
         >
           <i className="dd bg-butter">
@@ -190,6 +199,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </svg>
           </i>
           Community
+        </Link>
+        <Link
+          href="/community/portfolio"
+          aria-current={isCurrent('/community/portfolio') ? 'page' : undefined}
+          className={`nav-link ${isCurrent('/community/portfolio') ? 'on' : ''}`}
+        >
+          <i className="dd bg-lilac"><CommunityIcon kind="portfolio" /></i>
+          Portfolio
         </Link>
         <Link
           href="/sell"
@@ -209,6 +226,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </p>
         <Link
           href="/profile"
+          aria-current={isCurrent('/profile') ? 'page' : undefined}
           className={`nav-link ${isCurrent('/profile') ? 'on' : ''}`}
         >
           <i className="dd bg-lilac">
@@ -220,6 +238,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
         <Link
           href="/inbox"
+          aria-current={isCurrent('/inbox') ? 'page' : undefined}
+          aria-label={inboxLabel}
           className={`nav-link ${isCurrent('/inbox') ? 'on' : ''}`}
         >
           <i className="dd bg-pink">
@@ -228,6 +248,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </svg>
           </i>
           Inbox
+          {unread > 0 && <span aria-hidden="true" className="inbox-unread-badge">{unread > 99 ? '99+' : unread}</span>}
         </Link>
         <Link
           href="/settings"
@@ -323,9 +344,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
         <button
           onClick={() => setDrawerOpen(true)}
-          aria-label="More pages"
+          aria-label={unread ? `More pages, ${inboxLabel}` : 'More pages'}
         >
-          <i className="dd bg-lilac">
+          <i className="dd relative bg-lilac">
+            {unread > 0 && <span aria-hidden="true" className="inbox-mobile-dot" />}
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2A2528" strokeWidth="2.6" strokeLinecap="square">
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -397,6 +419,41 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         .app-nav .nav-link:hover .dd {
           transform: rotate(-8deg) scale(1.1);
+        }
+
+        .inbox-unread-badge, .inbox-mobile-dot {
+          color: var(--ink);
+          background: var(--pk);
+          border: 2px solid var(--ink);
+          border-radius: 999px;
+          box-shadow: 0 0 0 3px var(--bt);
+        }
+
+        .inbox-unread-badge {
+          margin-inline-start: auto;
+          padding: 1px 6px;
+          min-width: 22px;
+          text-align: center;
+          font-size: 0.75rem;
+          font-weight: 800;
+        }
+
+        .inbox-mobile-dot {
+          position: absolute;
+          width: 10px;
+          height: 10px;
+          top: -5px;
+          right: -5px;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+          .inbox-unread-badge, .inbox-mobile-dot {
+            animation: inbox-glow 1s ease-out 2;
+          }
+        }
+
+        @keyframes inbox-glow {
+          50% { box-shadow: 0 0 0 5px var(--bt); }
         }
 
         .app-bottom-tabs {

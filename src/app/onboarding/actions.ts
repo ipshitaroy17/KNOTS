@@ -197,6 +197,7 @@ export async function completeOnboardingAction(params: {
       updated_at: now,
     });
     revalidatePath('/dashboard');
+    revalidatePath('/settings');
     revalidatePath('/onboarding');
 
     return { success: true };

@@ -234,10 +234,12 @@ export default function OnboardingFlow({
         >
           <span className="tag bg-butter text-xs">All set!</span>
           <h1 className="dsp text-4xl sm:text-6xl text-ink leading-tight">
-            Your workspace is ready.
+            {isEditMode ? 'Your preferences are saved.' : 'Your workspace is ready.'}
           </h1>
           <p className="text-base sm:text-lg text-ink/80 max-w-lg">
-            Welcome to Knots{userDisplayName ? `, ${userDisplayName}` : ''}! We’ve tuned your personalized workspace to your craft preferences:
+            {isEditMode
+              ? 'Your recommendations will use your updated learning preferences.'
+              : `Welcome to Knots${userDisplayName ? `, ${userDisplayName}` : ''}! We’ve tuned your personalized workspace to your craft preferences:`}
           </p>
 
           <div className="flex gap-2.5 flex-wrap justify-center py-2 max-w-xl">
@@ -257,10 +259,10 @@ export default function OnboardingFlow({
 
           <div className="pt-4">
             <Link
-              href="/dashboard"
+              href={isEditMode ? '/settings' : '/dashboard'}
               className="bt bg-sage text-lg px-8 py-3.5 inline-flex items-center gap-2"
             >
-              Go to my dashboard →
+              {isEditMode ? 'Back to Settings →' : 'Go to my dashboard →'}
             </Link>
           </div>
         </div>

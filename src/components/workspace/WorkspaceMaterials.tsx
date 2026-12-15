@@ -9,7 +9,7 @@ export default async function WorkspaceMaterials({ videoId, tutorialMaterials }:
   videoId: string; tutorialMaterials: MaterialItem[];
 }) {
   const [saved, stash] = await Promise.all([loadWorkspaceMaterials(videoId), getStashDataAction()]);
-  return <section className="c bg-card p-5 sm:p-6 mt-5 space-y-4" aria-labelledby="workspace-materials">
+  return <section className="c bg-butter/65 p-5 sm:p-6 mt-5 space-y-4 text-ink" aria-labelledby="workspace-materials">
     <div className="flex flex-wrap justify-between items-center gap-2">
       <h2 id="workspace-materials" className="dsp text-2xl">Materials checklist</h2>
       <Link href="/stash" className="tb text-xs bg-lilac">Open my stash →</Link>

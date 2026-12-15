@@ -31,7 +31,7 @@ export default function ChapterVideo({
         </a>
       </div>
       {chapters.length > 0 && (
-        <div>
+        <div className="c bg-lilac/65 p-3 sm:p-4 text-ink">
           <p className="mb-2 font-display font-bold">{chapterHeading}</p>
           <p className="sr-only" role="status">
             {jump.revision ? `Player set to start at ${chapterTime(jump.seconds)}. Press play to watch.` : ''}

@@ -4,8 +4,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { CATALOGUE_CATEGORIES, CATALOGUE_DIFFICULTIES, sanitizeCategoryFilter, sanitizeDifficultyFilter } from '@/lib/catalogue/categories';
 
-const CATEGORY_COLORS = ['bg-card', 'bg-pink', 'bg-butter', 'bg-lilac', 'bg-sage', 'bg-butter', 'bg-pink'];
-
 export default function ExploreFilters() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -92,35 +90,20 @@ export default function ExploreFilters() {
         </div>
       </form>
 
-      {/* Category Filter Pills */}
-      <div className="flex gap-2.5 flex-wrap items-center" role="group" aria-label="Category">
-        <span className="font-display font-bold text-xs uppercase tracking-wider text-ink/70 mr-1">
-          Category:
-        </span>
-        <button
-          type="button"
-          onClick={() => updateFilters({ category: 'all', q: searchInput })}
-          aria-label="All categories"
-          aria-pressed={currentCategory === 'all'}
-          className={`tb ${currentCategory === 'all' ? 'on bg-butter' : 'bg-card'}`}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <label htmlFor="discover-category" className="font-display font-bold text-xs uppercase tracking-wider text-ink/70">
+          Category <span className="normal-case tracking-normal font-normal">(optional)</span>
+        </label>
+        <select
+          id="discover-category"
+          value={currentCategory}
+          onChange={(event) => updateFilters({ category: event.target.value, q: searchInput })}
+          className={`in min-h-11 w-full max-w-[14rem] py-2 text-sm ${currentCategory === 'all' ? 'bg-card' : 'bg-butter'}`}
         >
-          All
-        </button>
-        {CATALOGUE_CATEGORIES.filter((c) => c.id !== 'all').map((cat, idx) => {
-          const isSelected = currentCategory === cat.id;
-          const bgCol = CATEGORY_COLORS[(idx + 1) % CATEGORY_COLORS.length];
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => updateFilters({ category: cat.id, q: searchInput })}
-              aria-pressed={isSelected}
-              className={`tb ${isSelected ? 'on' : ''} ${bgCol}`}
-            >
-              {cat.label}
-            </button>
-          );
-        })}
+          {CATALOGUE_CATEGORIES.map((category) => (
+            <option key={category.id} value={category.id}>{category.label}</option>
+          ))}
+        </select>
       </div>
 
       {/* Difficulty Filter Pills */}

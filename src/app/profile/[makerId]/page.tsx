@@ -1,19 +1,14 @@
 import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { getMemberContext } from '@/lib/community/data';
-import { validId } from '@/lib/community/model';
-import MakerPortfolio from '@/components/community/MakerPortfolio';
+import { makerPortfolioPath, validId } from '@/lib/community/model';
 
 export const instant = false;
 
-export default async function MakerPage({ params, searchParams }: {
+export default async function LegacyMakerPage({ params, searchParams }: {
   params: Promise<{ makerId: string }>; searchParams: Promise<{ after?: string | string[] }>;
 }) {
   await connection();
-  const { makerId } = await params;
+  const [{ makerId }, { after }] = await Promise.all([params, searchParams]);
   if (!validId(makerId)) notFound();
-  const member = await getMemberContext();
-  if (!member) redirect('/login?redirect=/profile');
-  const { after } = await searchParams;
-  return <MakerPortfolio member={member} makerId={makerId} after={typeof after === 'string' ? after : undefined} />;
+  redirect(makerPortfolioPath(makerId) + (typeof after === 'string' ? '?' + new URLSearchParams({ after }) : ''));
 }

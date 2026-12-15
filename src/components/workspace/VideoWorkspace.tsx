@@ -58,7 +58,7 @@ export default function VideoWorkspace({ video, startAt, steps, tutorial, writte
         <RememberedVideo video={{ ...video, chapters: [] }} canPin={false}
           tutorial={tutorial} seek={seek} position={position} onPosition={setPosition} />
       </div>
-      <aside className="c bg-card p-4 sm:p-5 space-y-4 min-w-0" aria-labelledby="workspace-steps">
+      <aside className={`c p-4 sm:p-5 space-y-4 min-w-0 text-ink ${writtenSteps ? 'bg-card' : 'bg-lilac/65'}`} aria-labelledby="workspace-steps">
         <div>
           <h2 id="workspace-steps" className="dsp text-xl">{writtenSteps ? 'Step by step' : 'Creator chapters'}</h2>
           <p className="text-xs text-ink/75">

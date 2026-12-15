@@ -5,6 +5,7 @@ import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Logo from '@/components/Logo';
+import LandingFooter from './LandingFooter';
 import type { Project } from '@/lib/catalogue/types';
 import { getCategoryLabel, getDifficultyLabel } from '@/lib/catalogue/categories';
 
@@ -23,6 +24,25 @@ const RING_CARDS = [
   ['Stash', 'Yarn and hooks you own', '--lc', '/stash'],
   ['Profile', 'Streaks, goals and badges', '--bt', '/profile'],
 ] as const;
+
+const RING_ICON_PATHS = [
+  'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z M16 16l5 5',
+  'M3 5h18v14H3z M10 9l5 3-5 3z',
+  'M4 5h16v12H9l-5 4z M8 10h8 M8 13h5',
+  'M3 4h18v16H3z M4 17l5-5 4 4 3-3 4 4 M14 8h2',
+  'M4 4h4v16H4z M10 4h4v16h-4z M16 5l3-1 3 15-3 1z',
+  'M4 8h16l-2 12H6z M8 8V6a4 4 0 0 1 8 0v2 M9 13h6',
+  'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 20a8 6 0 0 1 16 0z',
+] as const;
+
+function RingIcon({ index, size = 18 }: { index: number; size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d={RING_ICON_PATHS[index]} />
+    </svg>
+  );
+}
 
 const RING_PREVIEWS = [
   ['Welcome back', ['Daisy keychain 60%', '2 planned', '1 done'], ['Continue where you left off', 'Picked for you: curated projects', 'Track your crochet streak']],
@@ -1122,9 +1142,7 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
                 }}
               >
                 <h3 className="text-[22px]">{card[0]}</h3>
-                <i />
-                <i style={{ width: '70%' }} />
-                <i style={{ width: '85%' }} />
+                <span className="ring-card-icon"><RingIcon index={i} size={32} /></span>
                 <p className="text-sm mt-auto">{card[1]}</p>
               </div>
             ))}
@@ -1145,11 +1163,15 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
                 key={t[0]}
                 type="button"
                 aria-label={`Show ${t[0]}`}
+                aria-pressed={activeRing === i}
                 onClick={() =>
                   spinRingTo(-i * 45 + Math.round(ringAngle / 360) * 360, 1)
                 }
                 className={`ring-dot ${activeRing === i ? 'on' : ''}`}
-              />
+                title={t[0]}
+              >
+                <RingIcon index={i} />
+              </button>
             ))}
           </div>
         </div>
@@ -1210,10 +1232,7 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
           </Link>
         </section>
 
-        <footer>
-          <span className="sg text-[22px]">knots</span>
-          <span>Made with yarn and curiosity</span>
-        </footer>
+        <LandingFooter />
       </div>
 
       {/* Floating Reading Chip */}
@@ -1708,30 +1727,41 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
             transparent 60%
           );
         }
-        .knots-landing .rc i {
-          display: block;
-          height: 12px;
-          border: 3px solid var(--ink);
-          border-radius: 99px;
+        .knots-landing .ring-card-icon,
+        .knots-landing .ring-dot {
+          display: grid;
+          place-items: center;
+          border: 2px solid var(--ink);
+          border-radius: 10px;
           background: var(--card);
+        }
+        .knots-landing .ring-card-icon {
+          width: 52px;
+          height: 52px;
         }
         .knots-landing .dots {
           display: flex;
-          gap: 10px;
+          flex-wrap: wrap;
+          gap: 8px;
           justify-content: center;
-          margin: 14px 0;
+          margin: 14px auto;
+          max-width: 440px;
         }
         .knots-landing .ring-dot {
-          width: 18px;
-          height: 18px;
-          border: 3px solid var(--ink);
-          border-radius: 50%;
-          background: var(--card);
-          padding: 0;
+          width: 44px;
+          height: 44px;
           cursor: pointer;
         }
+        .knots-landing .ring-dot:hover,
         .knots-landing .ring-dot.on {
-          background: var(--ink);
+          background: var(--bt);
+        }
+        .knots-landing .ring-dot.on {
+          box-shadow: 3px 3px 0 var(--ink);
+        }
+        .knots-landing .ring-dot:focus-visible {
+          outline: 2px solid var(--ink);
+          outline-offset: 3px;
         }
         .knots-landing #cta {
           margin: 80px auto;
@@ -1802,13 +1832,35 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
         .knots-landing #cb.big i {
           transform: scale(1.9);
         }
-        .knots-landing footer {
-          display: flex;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 12px;
-          padding: 30px 0 60px;
-          font-weight: 700;
+        .knots-landing .knots-auth-actions .bt {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 44px;
+          white-space: nowrap;
+        }
+        @media (max-width: 639px) {
+          .knots-landing .knots-nav {
+            margin: 0 8px;
+            padding: 6px 8px;
+            gap: 6px;
+          }
+          .knots-landing .knots-nav .logo {
+            flex-shrink: 1;
+            min-width: 0;
+          }
+          .knots-landing .knots-nav .logo svg {
+            max-width: min(27vw, 110px);
+            height: auto !important;
+          }
+          .knots-landing .knots-auth-actions {
+            gap: 6px;
+          }
+          .knots-landing .knots-auth-actions .bt {
+            padding: 0 8px;
+            font-size: 12px;
+            box-shadow: 2px 2px 0 var(--ink);
+          }
         }
         @media (max-width: 860px) {
           .knots-landing #hero,

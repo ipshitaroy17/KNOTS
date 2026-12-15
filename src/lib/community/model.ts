@@ -29,6 +29,15 @@ export function publicText(value: unknown, max: number) {
   return text;
 }
 
+export function parseAccountDisplayName(value: unknown) {
+  const name = publicText(value, 50);
+  return name && !/[\r\n\t]/.test(name) ? name : null;
+}
+
+export function makerPortfolioPath(makerId: string) {
+  return `/community/makers/${encodeURIComponent(makerId)}`;
+}
+
 export function parseMaker(form: FormData) {
   const name = publicText(form.get('name'), 50);
   const bio = publicText(form.get('bio'), 200);
