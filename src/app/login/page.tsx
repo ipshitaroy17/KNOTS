@@ -1,5 +1,7 @@
 'use client';
 
+import GoogleAuthButton from '@/components/ui/GoogleAuthButton';
+
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -146,17 +148,11 @@ function LoginForm() {
           </h1>
 
           {/* Google Sign-In Button */}
-          <button
-            type="button"
+          <GoogleAuthButton
             onClick={handleGoogleSignIn}
             disabled={isSubmitting || isGoogleSubmitting}
-            className="bt bg-card flex items-center justify-center gap-2 text-sm cursor-pointer disabled:opacity-60"
-          >
-            <span className="w-7 h-7 rounded-full border-3 border-ink bg-pink inline-flex items-center justify-center font-bold text-xs shrink-0">
-              G
-            </span>
-            {isGoogleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}
-          </button>
+            connecting={isGoogleSubmitting}
+          />
 
           <p className="font-display font-bold text-center text-xs text-ink/60 my-0.5">
             or with email

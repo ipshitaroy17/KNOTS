@@ -1839,18 +1839,21 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
           min-height: 44px;
           white-space: nowrap;
         }
-        @media (max-width: 639px) {
+        @media (max-width: 1023px) {
+          .knots-landing .knots-nav .lk > a[href^="#"] {
+            display: none;
+          }
           .knots-landing .knots-nav {
             margin: 0 8px;
             padding: 6px 8px;
             gap: 6px;
           }
           .knots-landing .knots-nav .logo {
-            flex-shrink: 1;
-            min-width: 0;
+            flex: 0 1 min(27vw, 110px);
+            min-width: 58px;
           }
           .knots-landing .knots-nav .logo svg {
-            max-width: min(27vw, 110px);
+            width: 100% !important;
             height: auto !important;
           }
           .knots-landing .knots-auth-actions {
@@ -1860,6 +1863,19 @@ export default function LandingClient({ projects, navSlot }: LandingClientProps)
             padding: 0 8px;
             font-size: 12px;
             box-shadow: 2px 2px 0 var(--ink);
+          }
+        }
+        @media (max-width: 360px) {
+          .knots-landing .knots-nav {
+            margin-inline: 4px;
+            padding-inline: 6px;
+            gap: 5px;
+          }
+          .knots-landing .knots-nav .logo {
+            flex-basis: min(23vw, 80px);
+          }
+          .knots-landing .knots-auth-actions .bt {
+            padding-inline: 6px;
           }
         }
         @media (max-width: 860px) {
