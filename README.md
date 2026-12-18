@@ -1,14 +1,14 @@
-# LOOP
+# KNOTS
 
 **Learn it. Loop it. Make it.**
 
-LOOP is a crochet learning platform with three connected learning modes:
+KNOTS is a crochet learning platform with three connected learning modes:
 embedded video, written patterns, and guided steps. Every project in LOOP
 keeps these three modes in sync so you can switch between them freely.
 
 ---
 
-## What LOOP is
+## What KNOTS is
 
 A crochet learner can open any project and choose how to follow it:
 
