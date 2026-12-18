@@ -45,18 +45,20 @@ export default function SettingsClient({ initialSettings, summary }: { initialSe
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
       <section className="c space-y-3 bg-lilac p-5">
         <h2 className="dsp text-2xl">Your learning preferences</h2>
-        {summary && <dl className="grid gap-2 sm:grid-cols-3">
-          {[
-            ['Skill level', summary.experienceLabel, 'bg-sage'],
-            ['Learning style', summary.learningModeLabel, 'bg-butter'],
-            ['Interested in', summary.interestsLabel, 'bg-card'],
-          ].map(([label, value, color]) => (
-            <div key={label} className={`c min-w-0 p-3 ${color}`}>
-              <dt className="text-xs font-bold uppercase">{label}</dt>
-              <dd className="break-words font-bold">{value}</dd>
-            </div>
-          ))}
-        </dl>}
+        {summary && (
+          <dl className="divide-y divide-ink/15 rounded-xl border border-ink/15 bg-card/70 px-3 text-sm leading-snug">
+            {[
+              ['Skill level', summary.experienceLabel],
+              ['Learning style', summary.learningModeLabel],
+              ['Interested in', summary.interestsLabel],
+            ].map(([label, value]) => (
+              <div key={label} className="grid gap-x-3 gap-y-0.5 py-2 min-[360px]:grid-cols-[7rem_minmax(0,1fr)]">
+                <dt className="text-xs font-semibold text-ink/75">{label}</dt>
+                <dd className="min-w-0 font-semibold [overflow-wrap:anywhere]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <Link href="/onboarding?edit=true" className="tb inline-flex bg-butter">Edit learning preferences</Link>
         <div className="space-y-2">
           <p className="text-sm font-bold">Stitch terms</p>

@@ -32,9 +32,9 @@ export default function CoachClient({
           <span className="tag bg-butter text-xs">
             {authenticated ? 'Saved chat' : 'Sign in required'}
           </span>
-          <span className="tag bg-lilac text-xs">
-            {aiConfigured ? 'Gemini Flash' : 'API key missing'}
-          </span>
+          {!aiConfigured && (
+            <span className="tag bg-lilac text-xs">Coach unavailable</span>
+          )}
         </div>
         <h1 className="dsp text-3xl sm:text-5xl text-ink leading-tight">
           AI Coach
